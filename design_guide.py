@@ -240,3 +240,102 @@ def style_what_if(df: pd.DataFrame, base: dict):
     fmt = {"Warm-up (min)": signed(1), "Idle (W)": signed(0), "kWh/day": signed(2), "Shot 1 start (°C)": "{:.1f}",
            "Swing (K)": signed(1), "Shot-to-shot (K)": signed(1), "Parts ($)": signed(0), "Goals": signed(0)}
     return df.style.apply(colour, axis=0).format(fmt)
+
+
+# ----------------------------------------------------------------------------
+# Card views (used on the Design guide screen)
+# ----------------------------------------------------------------------------
+GOAL_CARDS = [
+    ("⏱️", "Heats quick", "Brew-ready within 15 minutes",
+     "The heavy brass group is the slow part. The boiler is hot in about 8 minutes, but the group needs 25+ minutes "
+     "to settle through the thermosiphon.",
+     "Use a lighter group, or turn on hybrid brew trim (then the group only needs to reach the brew target). "
+     "A bigger heater hardly helps."),
+    ("🔋", "Low heat loss", "Idle power 40 W or less",
+     "Heat leaking out of the boiler's skin, then out of the group.",
+     "Add insulation first (ceramic wool or aerogel). Then try a smaller boiler or a lower setpoint."),
+    ("🎯", "Holds temperature", "Shot 1 starts at 91–96 °C, swings 3 K or less, shots within 1.5 K of each other",
+     "How hot the group and the stored HX water are, and how much heat they can buffer.",
+     "Hybrid brew trim is the strongest fix. Without it, tune the thermosiphon restrictor, tube diameter and "
+     "setpoint together."),
+    ("💰", "Cheap", "Parts estimate $200 or less",
+     "Expensive extras: vacuum jacket (+$120), trim stage (+$45), PID (+$35) and heat recovery.",
+     "Choose wool over aerogel or vacuum and a pressurestat over PID, and skip heat recovery if you don't need it."),
+]
+
+
+def goal_cards_html() -> str:
+    cards = []
+    for icon, name, target, what, tip in GOAL_CARDS:
+        cards.append(f"""<div class="gcard"><div class="gh"><span class="gi">{icon}</span><div><div class="gn">{name}</div>
+<div class="gt">{target}</div></div></div><div class="gw"><b>What decides it</b>{what}</div>
+<div class="gtry"><b>Try</b>{tip}</div></div>""")
+    return '<div class="ggrid">' + "".join(cards) + "</div>"
+
+
+_CHIPS = [  # column, icon, label, decimals, unit, smallest change worth showing, "one unit of importance"
+    ("Warm-up (min)", "⏱️", "warm-up", 1, " min", .5, 2.0),
+    ("Idle (W)", "🔋", "idle", 0, " W", 2, 10.0),
+    ("Swing (K)", "〰️", "swing", 1, " K", .3, 1.0),
+    ("Shot-to-shot (K)", "↕️", "shot-to-shot", 1, " K", .3, 1.0),
+]
+
+
+def change_cards_html(df: pd.DataFrame, base: dict) -> tuple[str, list[str]]:
+    """Return (cards HTML, names of changes with no noticeable effect)."""
+    rows, quiet = [], []
+    for _, r in df.iterrows():
+        chips, score = [], 0
+        old, new = abs(base["Shot 1 start (°C)"] - 93.5), abs(r["Shot 1 start (°C)"] - 93.5)
+        if abs(new - old) >= .3:
+            good = new < old
+            score += old - new
+            chips.append((good, f"🎯 shot 1 {base['Shot 1 start (°C)']:.1f} → {r['Shot 1 start (°C)']:.1f} °C"))
+        for col, icon, lab, n, unit, tol, w in _CHIPS:
+            v = r[col]
+            if abs(v) >= tol:
+                good = v < 0
+                score -= v / w
+                chips.append((good, f"{icon} {lab} {v:+.{n}f}{unit}".replace("-", "−")))
+        if abs(r["Parts ($)"]) >= 1:
+            good = r["Parts ($)"] < 0
+            score -= r["Parts ($)"] / 10
+            v = r["Parts ($)"]
+            chips.append((good, f"💰 {'+' if v > 0 else '−'}${abs(v):.0f}"))
+        if not chips and r["Goals"] == 0:
+            quiet.append(r["Change"])
+            continue
+        badge = ""
+        if r["Goals"] > 0:
+            badge = f'<span class="badge up">⭐ +{int(r["Goals"])} goal{"s" if r["Goals"] > 1 else ""}</span>'
+        elif r["Goals"] < 0:
+            badge = f'<span class="badge down">−{int(-r["Goals"])} goal{"s" if r["Goals"] < -1 else ""}</span>'
+        chip_html = "".join(f'<span class="chip {"good" if g else "bad"}">{t}</span>' for g, t in chips)
+        rows.append((int(r["Goals"]), round(score, 3), f"""<div class="ccard{' star' if r['Goals'] > 0 else ''}">
+<div class="ch"><div><div class="ca">{r['Area']}</div><div class="cn">{r['Change']}</div></div>{badge}</div>
+<div class="chips">{chip_html}</div></div>"""))
+    rows.sort(key=lambda x: (-x[0], -x[1]))
+    return '<div class="cgrid">' + "".join(h for _, _, h in rows) + "</div>", quiet
+
+
+GUIDE_CSS = """
+<style>
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:14px;margin:6px 0 10px}
+.gcard{background:#fff;border:3px solid #4a2c2a;border-radius:18px;box-shadow:0 5px 0 #4a2c2a;padding:14px 16px}
+.gh{display:flex;gap:10px;align-items:center;margin-bottom:8px}.gi{font-size:1.9rem}
+.gn{font-weight:700;font-size:1.1rem}.gt{color:#8c6a5e;font-size:.85rem;line-height:1.25}
+.gw,.gtry{font-size:.92rem;line-height:1.4;margin-top:6px}.gw b,.gtry b{display:block;font-size:.78rem;color:#ff7aa2;letter-spacing:.2px}
+.gtry{background:#fff4ea;border-radius:12px;padding:8px 10px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin:8px 0}
+.ccard{background:#fff;border:3px solid #4a2c2a;border-radius:18px;box-shadow:0 5px 0 #4a2c2a;padding:12px 14px}
+.ccard.star{background:#fffbe8;border-color:#e0a800;box-shadow:0 5px 0 #e0a800}
+.ch{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px}
+.ca{font-size:.75rem;color:#8c6a5e}.cn{font-weight:700;font-size:1.02rem;line-height:1.25}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:.84rem;padding:3px 9px;border-radius:999px;border:2px solid #4a2c2a;white-space:nowrap}
+.chip.good{background:#c9f2e4}.chip.bad{background:#ffd1dc}
+.badge{font-size:.8rem;font-weight:700;padding:3px 9px;border-radius:999px;border:2px solid #4a2c2a;white-space:nowrap}
+.badge.up{background:#ffd86b}.badge.down{background:#ffd1dc}
+.quiet{color:#8c6a5e;font-size:.9rem;margin:6px 2px 0}
+</style>
+"""

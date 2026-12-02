@@ -27,8 +27,20 @@ def _bulbs(x0, x1, y):
     return "".join(out)
 
 
-def scene_html() -> str:
+def scene_html(state: str = "closed") -> str:
+    """state: "closed" (menu), "opening" (sign flips to OPEN after Play), or "open" (café already opened)."""
     O = _OUT
+    opening = state == "opening"
+    is_open = state == "open"
+    closed_cls = "m-flip-out" if opening else ""
+    open_cls = "m-flip-in" if opening else ""
+    closed_show = "" if (state == "closed" or opening) else ' style="display:none"'
+    open_show = "" if (is_open or opening) else ' style="display:none"'
+    sleep_cls = "m-fade-out" if opening else ""
+    awake_cls = "m-fade-in" if opening else ""
+    sleep_show = "" if (state == "closed" or opening) else ' style="display:none"'
+    awake_show = "" if (is_open or opening) else ' style="display:none"'
+    party_show = "" if opening else ' style="display:none"'
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -49,6 +61,16 @@ body{{margin:0;padding:2px 4px 10px;background:transparent}}
 .m-tw{{animation:m-tw 1.8s ease-in-out infinite}}
 .m-bob{{animation:m-bob 3s ease-in-out infinite;transform-box:fill-box}}
 .m-puff{{animation:m-puff 2s ease-out infinite;transform-box:fill-box;transform-origin:center}}
+@keyframes m-out{{0%,35%{{transform:scaleX(1)}}55%,100%{{transform:scaleX(0)}}}}
+@keyframes m-in{{0%,55%{{transform:scaleX(0) rotate(0)}}72%{{transform:scaleX(1) rotate(-8deg)}}84%{{transform:scaleX(1) rotate(5deg)}}100%{{transform:scaleX(1) rotate(0)}}}}
+@keyframes m-fo{{0%,55%{{opacity:1}}70%,100%{{opacity:0}}}}
+@keyframes m-fi{{0%,55%{{opacity:0}}75%,100%{{opacity:1}}}}
+@keyframes m-pop{{0%,60%{{transform:scale(0);opacity:0}}75%{{opacity:1}}100%{{transform:scale(1.25);opacity:0}}}}
+.m-flip-out{{animation:m-out 1.6s ease-in-out forwards;transform-box:fill-box;transform-origin:center}}
+.m-flip-in{{animation:m-in 1.6s ease-out forwards;transform-box:fill-box;transform-origin:50% 0}}
+.m-fade-out{{animation:m-fo 1.6s ease forwards}}
+.m-fade-in{{animation:m-fi 1.6s ease forwards}}
+.m-party{{animation:m-pop 1.9s ease-out forwards;transform-box:fill-box;transform-origin:center}}
 @media (prefers-reduced-motion:reduce){{.m-cloud,.m-tw,.m-bob,.m-puff{{animation:none}}}}
 </style></head><body>
 <div class="m-wrap">
@@ -92,7 +114,7 @@ body{{margin:0;padding:2px 4px 10px;background:transparent}}
     <rect x="200" y="254" width="800" height="30" rx="10" fill="#ff7aa2" stroke-width="5"/>
     <rect x="400" y="190" width="400" height="74" rx="22" fill="#fff" stroke-width="5"/>
   </g>
-  <text x="600" y="240" text-anchor="middle" style="font:700 40px Fredoka,'Trebuchet MS',sans-serif;fill:{O}">NEW CAFÉ</text>
+  <text x="600" y="240" text-anchor="middle" style="font:700 40px Fredoka,'Trebuchet MS',sans-serif;fill:{O}">CAFÉ</text>
   <g transform="translate(436 226)"><path d="M-14 -10 h28 v14 a14 14 0 0 1 -28 0 z" fill="#f2a46b" stroke="{O}" stroke-width="3.5"/></g>
   <g transform="translate(764 226)"><path d="M-14 -10 h28 v14 a14 14 0 0 1 -28 0 z" fill="#f2a46b" stroke="{O}" stroke-width="3.5"/></g>
   {_awning(225, 975, 300)}
@@ -106,11 +128,15 @@ body{{margin:0;padding:2px 4px 10px;background:transparent}}
     <rect x="432" y="512" width="40" height="16" rx="6" fill="#dfe8ee" stroke-width="3.5"/>
     <rect x="440" y="528" width="24" height="24" rx="6" fill="#dfe8ee" stroke-width="3.5"/>
   </g>
-  <g><path d="M368 534 q8 6 14 0" fill="none" stroke="{O}" stroke-width="3" stroke-linecap="round"/>
+  <g class="{sleep_cls}"{sleep_show}><path d="M368 534 q8 6 14 0" fill="none" stroke="{O}" stroke-width="3" stroke-linecap="round"/>
     <path d="M388 534 q8 6 14 0" fill="none" stroke="{O}" stroke-width="3" stroke-linecap="round"/>
     <path d="M378 546 h14" stroke="{O}" stroke-width="3" stroke-linecap="round"/>
     <text x="424" y="506" style="font:700 16px Fredoka,sans-serif;fill:{O}">z</text>
     <text x="436" y="494" style="font:700 13px Fredoka,sans-serif;fill:{O}">z</text></g>
+  <g class="{awake_cls}"{awake_show}><circle cx="373" cy="532" r="4.5" fill="{O}"/><circle cx="395" cy="532" r="4.5" fill="{O}"/>
+    <ellipse cx="362" cy="542" rx="5" ry="3" fill="#ff9fb8"/><ellipse cx="406" cy="542" rx="5" ry="3" fill="#ff9fb8"/>
+    <path d="M377 541 q7 8 14 0" fill="none" stroke="{O}" stroke-width="3" stroke-linecap="round"/>
+    <path d="M444 500 q-6 -10 0 -18 M458 500 q6 -10 0 -18" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>
   <path d="M290 440 l60 -0 l-50 70 z" fill="#fff" opacity=".35"/>
   <path d="M480 430 l40 0 l-80 120 l-24 0 z" fill="#fff" opacity=".25"/>
   <g transform="translate(412 452)"><rect x="-92" y="-20" width="184" height="38" rx="19" fill="#ffd86b" stroke="{O}" stroke-width="4"/>
@@ -121,9 +147,22 @@ body{{margin:0;padding:2px 4px 10px;background:transparent}}
     <rect x="632" y="442" width="110" height="100" rx="10" fill="url(#m-glass)" stroke-width="4"/>
     <circle cx="740" cy="575" r="8" fill="#ffd86b" stroke-width="3.5"/>
     <path d="M660 470 L687 452 L714 470" fill="none" stroke-width="3"/>
-    <rect x="642" y="470" width="90" height="40" rx="8" fill="#fff" stroke-width="3.5"/>
   </g>
-  <text x="687" y="497" text-anchor="middle" style="font:700 17px Fredoka,'Trebuchet MS',sans-serif;fill:#ff5e6c">SOON!</text>
+  <g class="{closed_cls}"{closed_show}>
+    <rect x="638" y="470" width="98" height="40" rx="8" fill="#fff" stroke="{O}" stroke-width="3.5"/>
+    <text x="687" y="497" text-anchor="middle" style="font:700 17px Fredoka,'Trebuchet MS',sans-serif;fill:#ff5e6c">CLOSED</text>
+  </g>
+  <g class="{open_cls}"{open_show}>
+    <rect x="638" y="470" width="98" height="40" rx="8" fill="#c9f2e4" stroke="{O}" stroke-width="3.5"/>
+    <text x="687" y="497" text-anchor="middle" style="font:700 19px Fredoka,'Trebuchet MS',sans-serif;fill:#2f8f6f">OPEN</text>
+  </g>
+  <g{party_show}>
+    <g class="m-party"><path d="M687 430 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5z" fill="#ffd86b" stroke="{O}" stroke-width="2.5"/></g>
+    <g class="m-party" style="animation-delay:.08s"><path d="M612 470 l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4z" fill="#ff9fb8" stroke="{O}" stroke-width="2.5"/></g>
+    <g class="m-party" style="animation-delay:.16s"><path d="M764 466 l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4z" fill="#7fe0c8" stroke="{O}" stroke-width="2.5"/></g>
+    <g class="m-party" style="animation-delay:.12s"><path d="M640 418 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#9fd8ff" stroke="{O}" stroke-width="2"/></g>
+    <g class="m-party" style="animation-delay:.2s"><path d="M736 418 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#ffd86b" stroke="{O}" stroke-width="2"/></g>
+  </g>
   <!-- small window with cups -->
   <g stroke="{O}" stroke-linejoin="round">
     <rect x="806" y="420" width="150" height="150" rx="14" fill="url(#m-glass)" stroke-width="6"/>
@@ -152,9 +191,9 @@ body{{margin:0;padding:2px 4px 10px;background:transparent}}
     <rect x="1010" y="540" width="150" height="130" rx="12" fill="#3b4a45"/>
   </g>
   <g style="font:600 17px Fredoka,'Trebuchet MS',sans-serif" fill="#fff" text-anchor="middle">
-    <text x="1085" y="576">HELP WANTED</text>
-    <text x="1085" y="600" style="font-size:15px" fill="#ffd86b">machine builder</text>
-    <text x="1085" y="624" style="font-size:15px" fill="#ffd86b">apply inside</text>
+    <text x="1085" y="574" style="font-size:16px" fill="#ffd86b">Today's special:</text>
+    <text x="1085" y="600" style="font-size:19px">ESPRESSO</text>
+    <text x="1085" y="624" style="font-size:19px">YOURSELF!</text>
   </g>
   <path d="M1068 642 h34 v8 a17 17 0 0 1 -34 0 z" fill="#fff" stroke="{O}" stroke-width="3"/>
   </g>

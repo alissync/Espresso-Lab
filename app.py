@@ -5,6 +5,7 @@ Run locally:   streamlit run app.py
 from __future__ import annotations
 
 import math
+import time
 
 import numpy as np
 import pandas as pd
@@ -206,13 +207,26 @@ STARTERS = {
     "budget": ("🪙", "Budget", "Stainless parts, thin wool and a simple thermostat. Cheap to build, hard to tame."),
 }
 
+def start_game():
+    st.session_state.screen = "game" if st.session_state.get("opened") else "opening"
+
+
+if st.session_state.screen == "opening":
+    st.iframe(menu_scene.scene_html("opening"), height="content")
+    st.markdown("<div style='text-align:center;font-size:1.4rem;font-weight:700;margin-top:10px'>☕ Opening the café…</div>",
+                unsafe_allow_html=True)
+    time.sleep(2.3)
+    st.session_state.opened = True
+    st.session_state.screen = "game"
+    st.rerun()
+
 if st.session_state.screen == "menu":
-    st.iframe(menu_scene.scene_html(), height="content")
+    st.iframe(menu_scene.scene_html("open" if st.session_state.get("opened") else "closed"), height="content")
     st.write("")
     with st.container(key="menu_btns"):
         c = st.columns([0.6, 1.4, 1.2, 1.2, 0.6])
         with c[1]:
-            st.button("▶  Play", key="btn_play", width="stretch", on_click=goto, args=("game",))
+            st.button("▶  Play", key="btn_play", width="stretch", on_click=start_game)
         with c[2]:
             st.button("📖  Design guide", key="btn_guide", width="stretch", on_click=goto, args=("guide",))
         with c[3]:
@@ -270,33 +284,35 @@ if st.session_state.screen == "guide":
     nav[1].button("🏠 Menu", width="stretch", on_click=goto, args=("menu",))
     st.markdown("""<div class="hero"><h1>📖 Design guide</h1>
 <p>Everything you need to know about building the perfect espresso machine: what every part does, how to hit each
-goal, and a live table that tries out changes on the machine you're building right now. You can keep changing your
+goal, and cards that try out changes on the machine you're building right now. You can keep changing your
 design in the sidebar while you read.</p></div>""", unsafe_allow_html=True)
-    st.markdown("#### What would change?")
-    st.markdown("Each row changes **one setting** of your current design and re-runs the simulation. "
-                "Numbers are the change from your design (shot 1 start shows the new value). "
-                "Green = better for a goal, pink = worse. The **Goals** column shows how many more or fewer goals it would meet.")
+    st.markdown(guide.GUIDE_CSS, unsafe_allow_html=True)
+    st.markdown("#### 🏆 The four goals")
+    st.markdown(guide.goal_cards_html(), unsafe_allow_html=True)
 
+    st.markdown("#### 🔧 Try a change")
+    st.markdown("Each card changes **one setting** on the machine you're building and shows what would happen. "
+                "Green chips are better, pink chips are worse, and a ⭐ means you'd meet another goal.")
     with st.spinner("Trying every change…"):
         wi, wbase = _what_if(tuple(sorted(p.items())))
-    f1, f2 = st.columns([1, 1])
-    area = f1.selectbox("Area", ["All"] + list(dict.fromkeys(wi["Area"])), key="wi_area")
-    only = f2.checkbox("Only changes that gain a goal", key="wi_only")
-    view = wi if area == "All" else wi[wi["Area"] == area]
+    f1, f2 = st.columns([3, 1.3], vertical_alignment="bottom")
+    area = f1.segmented_control("Area", ["All"] + list(dict.fromkeys(wi["Area"])), default="All", key="wi_area")
+    only = f2.toggle("⭐ Only goal-winners", key="wi_only")
+    view = wi if area in (None, "All") else wi[wi["Area"] == area]
     if only:
         view = view[view["Goals"] > 0]
-    if view.empty:
-        st.info("No single change gains a goal from here. Try combining changes, or turn on brew trim.")
+    html, quiet = guide.change_cards_html(view, wbase)
+    if view.empty or html == '<div class="cgrid"></div>':
+        st.info("No single change wins a goal from here. Try combining changes, or turn on brew trim.")
     else:
-        st.dataframe(guide.style_what_if(view.reset_index(drop=True), wbase), width="stretch", hide_index=True,
-                     height=min(38 * (len(view) + 1) + 4, 640))
-    st.caption(f"Your design now: warm-up {wbase['Warm-up (min)']:.1f} min · idle {wbase['Idle (W)']:.0f} W · "
+        st.markdown(html, unsafe_allow_html=True)
+    if quiet and not only:
+        st.markdown(f'<div class="quiet">😴 No noticeable effect right now: {", ".join(quiet)}.</div>', unsafe_allow_html=True)
+    st.caption(f"Your machine now: warm-up {wbase['Warm-up (min)']:.1f} min · idle {wbase['Idle (W)']:.0f} W · "
                f"shot 1 starts {wbase['Shot 1 start (°C)']:.1f} °C · swing {wbase['Swing (K)']:.1f} K · "
                f"shot-to-shot {wbase['Shot-to-shot (K)']:.1f} K · ${wbase['Parts ($)']:.0f} · {wbase['Goals']} of 4 goals")
 
-    st.markdown("#### How to hit each goal")
-    st.markdown(guide.RECIPES)
-    st.markdown("#### What every setting does")
+    st.markdown("#### 📚 What every setting does")
     for sec, items in guide.GUIDE:
         st.markdown(f"<div class='sec'>{sec}</div>", unsafe_allow_html=True)
         for name, what, effect in items:
