@@ -159,7 +159,6 @@ def sim(p: dict) -> hx.Result:
 
 with st.sidebar:
     st.markdown("### 🛠️ Design your machine")
-    art = st.radio("Machine art", ["Cute", "Realistic"], horizontal=True, key="art")
     st.caption("Every change re-runs the 45-minute simulation.")
     p_now = current_params()
     for s in SPEC:
@@ -222,7 +221,7 @@ for msg in hx.notes(R):
     st.warning(msg, icon="⚠️")
 
 st.write("")
-machine_view.render(R, style="cute" if art == "Cute" else "realistic")
+machine_view.render(R)
 
 # ----------------------------------------------------------------------------
 # Charts

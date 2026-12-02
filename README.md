@@ -2,7 +2,7 @@
 
 An interactive Streamlit simulation of a heat-exchanger (HX) espresso machine. It models warm-up, idle,
 four espresso shots and milk steaming, and shows an animated cutaway of the machine coloured by temperature.
-The default look is a cute café-game style; a realistic style can be chosen in the sidebar.
+The cutaway is drawn in a cute café-game style.
 
 ## Run it on your laptop
 ```
@@ -24,7 +24,6 @@ The app opens at http://localhost:8501.
 | `hx_model.py` | The physics model: presets, transient simulation, goal checks, report text, geometry sweep (no Streamlit dependency) |
 | `machine_view.py` | Turns a simulation result into data for the animated cutaway and embeds it |
 | `components/machine_cute.html` | Cute cartoon cutaway (SVG) with in-browser playback (JavaScript) |
-| `components/machine.html` | Realistic cutaway, same playback |
 | `.streamlit/config.toml` | Pastel café colour theme |
 | `requirements.txt` | Python packages needed: streamlit, numpy, pandas, plotly |
 

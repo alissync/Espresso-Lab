@@ -1,7 +1,7 @@
 """Animated cutaway of the HX espresso machine.
 
 Builds a JSON payload from a simulation result and renders
-components/machine.html (SVG + JavaScript) inside the Streamlit page.
+components/machine_cute.html (SVG + JavaScript) inside the Streamlit page.
 Playback runs entirely in the browser, so it is smooth and does not
 re-run the Python script.
 """
@@ -17,7 +17,7 @@ import streamlit as st
 import hx_model as hx
 
 _DIR = Path(__file__).parent / "components"
-_TEMPLATES = {"cute": "machine_cute.html", "realistic": "machine.html"}
+_TEMPLATE_FILE = "machine_cute.html"
 
 # Boiler sits at x 110..710, y 150..400 in the 1200 x 640 drawing.
 _BX, _BY, _SX, _SY = 110.0, 150.0, 600.0 / 320.0, 250.0 / 200.0
@@ -106,9 +106,9 @@ def payload(R: hx.Result) -> dict:
     )
 
 
-def render(R: hx.Result, style: str = "cute", start_t: float | None = None, height="content"):
+def render(R: hx.Result, start_t: float | None = None, height="content"):
     data = payload(R)
     data["start"] = float(R.at[0] + 12 if start_t is None else start_t)
-    template = (_DIR / _TEMPLATES[style]).read_text(encoding="utf-8")
+    template = (_DIR / _TEMPLATE_FILE).read_text(encoding="utf-8")
     html = template.replace("/*__DATA__*/null", json.dumps(data, separators=(",", ":")))
     st.iframe(html, height=height)
