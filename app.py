@@ -186,8 +186,9 @@ design_label = hx.PRESET_LABELS.get(st.session_state.design_name, "Custom design
 # Header
 # ----------------------------------------------------------------------------
 st.markdown("""<div class="hero"><h1>☕ Espresso Lab</h1>
-<p>A transient simulation of a heat-exchanger espresso machine. The machine warms up from 20 °C, idles until
-30 minutes, pulls four 27-second shots at 2 g/s, optionally steams milk after each, and runs to 45 minutes.
+<p>Design a heat-exchanger espresso machine and watch it work through one morning. It's switched on cold
+at 20 °C and left to heat up for 30 minutes, just like a real café machine. Then it makes four espresso shots
+a couple of minutes apart, steaming milk after each one, and keeps running until the 45-minute mark.
 Pick a preset or change the design in the sidebar.</p></div>""", unsafe_allow_html=True)
 
 cols = st.columns([1, 1, 1, 1, 0.85, 0.85])
