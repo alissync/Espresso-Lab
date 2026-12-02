@@ -59,6 +59,18 @@ select{background:#fff;color:var(--ink);border:3px solid var(--out);border-radiu
 .swirl{animation:swirl 2s ease-out infinite}
 .zz{animation:zz 2.4s ease-out infinite}
 @media (prefers-reduced-motion:reduce){.bub,.puff,.wave,.bob,.pop,.tw,.swirl,.zz{animation:none}}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+@media (max-width:760px){.charts{grid-template-columns:minmax(0,1fr)}}
+.cc{background:#fff;border:3px solid var(--out);border-radius:18px;box-shadow:0 5px 0 var(--out);padding:10px 12px 8px}
+.ct{font-weight:700;font-size:15.5px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ct small{font-weight:500;color:var(--mute);font-size:12.5px;white-space:nowrap}
+.cv{position:relative;height:230px;margin-top:4px}.cv canvas{position:absolute;inset:0;width:100%;height:100%}
+.lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;color:var(--ink);margin-top:4px}
+.lg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.lg i{width:14px;height:4px;border-radius:2px;background:var(--c)}
+.lg i.dot{width:9px;height:9px;border-radius:50%}
+.livehead{display:flex;align-items:center;gap:10px;margin-top:22px;font-weight:700;font-size:18px}
+.livehead .pill{font-size:12px;font-weight:600;background:#ffd1dc;border:2.5px solid var(--out);border-radius:999px;padding:2px 9px}
 </style>
 </head>
 <body>
@@ -252,6 +264,24 @@ select{background:#fff;color:var(--ink);border:3px solid var(--out);border-radiu
     <label class="opt"><input type="checkbox" id="slow" checked> Slow-mo shots</label>
   </div>
   <div class="jumps" id="jumps"></div>
+  <div class="livehead">📈 Live charts <span class="pill">follow the ▶ Play button</span></div>
+  <div class="charts">
+    <div class="cc"><div class="ct">Temperatures over the morning <small id="c1now"></small></div>
+      <div class="cv"><canvas id="c1"></canvas></div>
+      <div class="lg"><span><i style="--c:#ff5e6c"></i>Boiler</span><span><i style="--c:#e0a800"></i>HX outlet</span>
+        <span><i style="--c:#f2a46b"></i>Group</span><span><i class="dot" style="--c:#3d9be0"></i>Brew water</span>
+        <span><i style="--c:#bfe9ff;height:10px"></i>Shots</span></div></div>
+    <div class="cc"><div class="ct">Brew temperature through each shot <small id="c2now"></small></div>
+      <div class="cv"><canvas id="c2"></canvas></div>
+      <div class="lg" id="c2lg"></div></div>
+    <div class="cc"><div class="ct">Heat-exchanger tube <small>inlet at the bottom</small></div>
+      <div class="cv"><canvas id="c3"></canvas></div>
+      <div class="lg"><span>Each row is one of the 8 tube segments; colour = water temperature.</span></div></div>
+    <div class="cc"><div class="ct">Heater power and energy used <small id="c4now"></small></div>
+      <div class="cv"><canvas id="c4"></canvas></div>
+      <div class="lg"><span><i style="--c:#ff7a45;height:10px"></i>Boiler heater (W)</span><span><i style="--c:#b48ead"></i>Energy used (kWh)</span>
+        <span id="c4trim" style="display:none"><i style="--c:#e0a800"></i>Trim heater (W)</span></div></div>
+  </div>
 </div>
 
 <script>
@@ -449,6 +479,7 @@ function draw(t, dtReal) {
   R("rW", "cW", shot ? s.brew : null, shot ? s.brew.toFixed(1) + "°" : "–");
   $("rH").textContent = s.Qh > 0 ? Math.round(s.Qh) + " W" : "off"; $("cH").style.setProperty("--c", s.Qh > 0 ? "#ff7a45" : "#e8d9d2");
   drawCursor(t);
+  const now = performance.now(); if (!draw._c || now - draw._c > 33 || dtReal === 0) { draw._c = now; drawCharts(t); }
 }
 
 // ---------- timeline ----------
@@ -471,6 +502,112 @@ function drawCursor(t) {
   g.strokeStyle = OUT; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
   g.fillStyle = "#ff7aa2"; g.strokeStyle = OUT; g.lineWidth = 2.5; g.beginPath(); g.arc(x, H / 2, 8, 0, Math.PI * 2); g.fill(); g.stroke();
 }
+
+
+// ---------- live charts ----------
+const SHOTC = ["#3d9be0", "#e0a800", "#f2a46b", "#b48ead"];
+const FONT = "12px Fredoka, 'Trebuchet MS', sans-serif";
+const charts = ["c1", "c2", "c3", "c4"].map(id => ({ el: $(id), ctx: null }));
+function prep(c) { if (!c.ctx) c.ctx = sizeCanvas(c.el); return c.ctx; }
+new ResizeObserver(() => { charts.forEach(c => c.ctx = null); }).observe($("c1"));
+function axes(g, W, H, P, xr, yr, xt, yt, xlab, ylab, yfmt = (v) => v) {
+  const X = (x) => P.l + (x - xr[0]) / (xr[1] - xr[0]) * (W - P.l - P.r);
+  const Y = (y) => H - P.b - (y - yr[0]) / (yr[1] - yr[0]) * (H - P.t - P.b);
+  g.clearRect(0, 0, W, H); g.font = FONT; g.lineWidth = 1;
+  g.strokeStyle = "#f6e3d8"; g.fillStyle = "#8c6a5e";
+  g.textAlign = "right"; g.textBaseline = "middle";
+  yt.forEach(v => { g.beginPath(); g.moveTo(P.l, Y(v)); g.lineTo(W - P.r, Y(v)); g.stroke(); g.fillText(yfmt(v), P.l - 6, Y(v)); });
+  g.textAlign = "center"; g.textBaseline = "top";
+  xt.forEach(v => g.fillText(v, X(v), H - P.b + 5));
+  g.strokeStyle = OUT; g.lineWidth = 2; g.beginPath(); g.moveTo(P.l, P.t); g.lineTo(P.l, H - P.b); g.lineTo(W - P.r, H - P.b); g.stroke();
+  if (xlab) { g.fillText(xlab, (P.l + W - P.r) / 2, H - 15); }
+  if (ylab) { g.save(); g.translate(11, (P.t + H - P.b) / 2); g.rotate(-Math.PI / 2); g.textBaseline = "middle"; g.fillText(ylab, 0, 0); g.restore(); }
+  return [X, Y];
+}
+const idxAt = (t) => clamp(Math.floor(t / DT), 0, N - 1);
+function line(g, X, Y, xs, ys, i1, col, w, dash) {
+  g.strokeStyle = col; g.lineWidth = w; g.lineJoin = "round"; g.setLineDash(dash || []);
+  g.beginPath(); let started = false;
+  for (let i = 0; i <= i1; i++) { const y = ys(i); if (y === null) { started = false; continue; }
+    const x = X(xs(i)), yy = Y(y); started ? g.lineTo(x, yy) : g.moveTo(x, yy); started = true; }
+  g.stroke(); g.setLineDash([]);
+}
+function dot(g, x, y, col, r = 5) { g.fillStyle = col; g.strokeStyle = OUT; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke(); }
+
+// shot curves from the recorded samples
+const SHOTS = D.at.map(a => { const pts = []; for (let i = 0; i < N; i++) if (D.t[i] >= a && D.t[i] < a + D.shot && D.brew[i] >= 0) pts.push([D.t[i] - a, D.brew[i]]); return pts; });
+const allB = SHOTS.flat().map(p => p[1]);
+const B_LO = Math.floor(Math.min(88, ...allB)) - 1, B_HI = Math.ceil(Math.max(97, ...allB)) + 1;
+const EMAX = Math.max(0.01, D.E[N - 1]) * 1.08, QMAX = Math.max(P.P, P.trim ? P.pt : 0) * 1.1;
+
+// heat-map image, one pixel per sample and segment
+const heat = document.createElement("canvas"); heat.width = N; heat.height = 8;
+{ const g = heat.getContext("2d"), im = g.createImageData(N, 8);
+  for (let i = 0; i < N; i++) for (let k = 0; k < 8; k++) { const c = tc(D.seg[i][k]), o = ((7 - k) * N + i) * 4;
+    im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = 255; }
+  g.putImageData(im, 0, 0); }
+
+function drawCharts(t) {
+  const i1 = idxAt(t);
+  // 1. temperatures
+  { const [g, W, H] = prep(charts[0]), P = { l: 44, r: 14, t: 10, b: 40 };
+    const [X, Y] = axes(g, W, H, P, [0, 45], [10, 135], [0, 5, 10, 15, 20, 25, 30, 35, 40, 45], [20, 40, 60, 80, 100, 120], "Time (min)", "°C");
+    D.at.forEach(a => { g.fillStyle = "rgba(126,200,255,.35)"; g.fillRect(X(a / 60), P.t, Math.max(2, X((a + D.shot) / 60) - X(a / 60)), H - P.t - P.b); });
+    if (t >= D.ready && D.ready < D.tend) { g.strokeStyle = "#3fae8c"; g.lineWidth = 2; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(X(D.ready / 60), P.t); g.lineTo(X(D.ready / 60), H - P.b); g.stroke(); g.setLineDash([]);
+      g.fillStyle = "#3fae8c"; g.textAlign = "left"; g.textBaseline = "top"; g.fillText("ready", X(D.ready / 60) + 4, P.t + 2); }
+    const xs = (i) => D.t[i] / 60;
+    line(g, X, Y, xs, (i) => D.Tb[i], i1, "#ff5e6c", 2.6);
+    line(g, X, Y, xs, (i) => D.hx[i], i1, "#e0a800", 1.8, [4, 4]);
+    line(g, X, Y, xs, (i) => D.Tg[i], i1, "#f2a46b", 2.8);
+    g.fillStyle = "#3d9be0"; for (let i = 0; i <= i1; i++) if (D.brew[i] >= 0) { g.beginPath(); g.arc(X(xs(i)), Y(D.brew[i]), 2.6, 0, Math.PI * 2); g.fill(); }
+    const s = sample(t);
+    g.strokeStyle = OUT; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(t / 60), P.t); g.lineTo(X(t / 60), H - P.b); g.stroke();
+    dot(g, X(t / 60), Y(s.Tb), "#ff5e6c"); dot(g, X(t / 60), Y(s.Tg), "#f2a46b");
+    $("c1now").textContent = `boiler ${s.Tb.toFixed(1)}° · group ${s.Tg.toFixed(1)}°`; }
+  // 2. shots
+  { const [g, W, H] = prep(charts[1]), P = { l: 44, r: 14, t: 10, b: 40 };
+    const yt = []; for (let v = Math.ceil(B_LO / 2) * 2; v <= B_HI; v += 2) yt.push(v);
+    const [X, Y] = axes(g, W, H, P, [0, 27], [B_LO, B_HI], [0, 5, 10, 15, 20, 25], yt, "Time into shot (s)", "°C");
+    g.fillStyle = "rgba(127,224,200,.35)"; g.fillRect(P.l, Y(95), W - P.l - P.r, Y(92) - Y(95));
+    g.fillStyle = "#3fae8c"; g.textAlign = "left"; g.textBaseline = "top"; g.fillText("92–95 °C target", P.l + 6, Y(95) + 3);
+    const lg = [], k = shotAt(t);
+    SHOTS.forEach((pts, j) => { if (t < D.at[j] || !pts.length) { lg.push(`<span style="opacity:.45"><i style="--c:${SHOTC[j]}"></i>Shot ${j + 1}</span>`); return; }
+      const upto = t - D.at[j]; const vis = pts.filter(p => p[0] <= upto);
+      if (vis.length) { line(g, X, Y, (i) => vis[i][0], (i) => vis[i][1], vis.length - 1, SHOTC[j], j === k ? 3.6 : 2.4);
+        if (j === k) { const s = sample(t), lp = vis[vis.length - 1];
+          g.strokeStyle = SHOTC[j]; g.lineWidth = 3.6; g.beginPath(); g.moveTo(X(lp[0]), Y(lp[1])); g.lineTo(X(upto), Y(s.brew)); g.stroke();
+          dot(g, X(upto), Y(s.brew), SHOTC[j], 6); } }
+      const done = upto >= D.shot, mean = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+      lg.push(`<span><i style="--c:${SHOTC[j]}"></i>Shot ${j + 1}${done ? ` · ${mean.toFixed(1)} °C avg` : " · pouring…"}</span>`); });
+    const lgh = lg.join(""); if ($("c2lg")._h !== lgh) { $("c2lg").innerHTML = lgh; $("c2lg")._h = lgh; }
+    $("c2now").textContent = k >= 0 ? `shot ${k + 1}: ${sample(t).brew.toFixed(1)} °C` : (t < D.at[0] ? `first shot at ${fmt(D.at[0])}` : ""); }
+  // 3. HX heat map
+  { const [g, W, H] = prep(charts[2]), P = { l: 44, r: 14, t: 10, b: 40 };
+    const [X, Y] = axes(g, W, H, P, [0, 45], [0, 8], [0, 5, 10, 15, 20, 25, 30, 35, 40, 45], [], "Time (min)", "segment");
+    g.fillStyle = "#fffaf5"; g.fillRect(P.l + 1, P.t, W - P.l - P.r - 1, H - P.t - P.b - 1);
+    const w = X(t / 60) - X(0);
+    if (w > 0) { g.imageSmoothingEnabled = false; g.drawImage(heat, 0, 0, Math.max(1, i1 + 1), 8, P.l + 1, P.t, w, H - P.t - P.b - 1); }
+    g.fillStyle = "#8c6a5e"; g.textAlign = "right"; g.textBaseline = "middle";
+    [1, 4, 8].forEach(k => g.fillText(k, P.l - 6, Y(k - .5)));
+    g.strokeStyle = OUT; g.lineWidth = 2; g.beginPath(); g.moveTo(X(t / 60), P.t); g.lineTo(X(t / 60), H - P.b); g.stroke(); }
+  // 4. heater power + energy
+  { const [g, W, H] = prep(charts[3]), P = { l: 52, r: 46, t: 10, b: 40 };
+    const step = QMAX > 1500 ? 500 : 250, yt = []; for (let v = 0; v <= QMAX; v += step) yt.push(v);
+    const [X, Y] = axes(g, W, H, P, [0, 45], [0, QMAX], [0, 5, 10, 15, 20, 25, 30, 35, 40, 45], yt, "Time (min)", "W");
+    g.fillStyle = "rgba(255,122,69,.35)"; g.strokeStyle = "#ff7a45"; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(X(0), Y(0));
+    for (let i = 0; i <= i1; i++) { g.lineTo(X(D.t[i] / 60), Y(D.Qh[i])); if (i < i1) g.lineTo(X(D.t[i + 1] / 60), Y(D.Qh[i])); }
+    g.lineTo(X(D.t[i1] / 60), Y(0)); g.closePath(); g.fill(); g.stroke();
+    if (P_trim) line(g, X, Y, (i) => D.t[i] / 60, (i) => D.Qt[i], i1, "#e0a800", 1.8);
+    const YE = (e) => H - P.b - e / EMAX * (H - P.t - P.b);
+    g.fillStyle = "#8c6a5e"; g.textAlign = "left"; g.textBaseline = "middle";
+    [0, .25, .5, .75, 1].forEach(f => g.fillText((EMAX * f).toFixed(2), W - P.r + 6, YE(EMAX * f)));
+    g.strokeStyle = "#b48ead"; g.lineWidth = 2.8; g.beginPath();
+    for (let i = 0; i <= i1; i++) { const x = X(D.t[i] / 60), y = YE(D.E[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    dot(g, X(D.t[i1] / 60), YE(D.E[i1]), "#b48ead");
+    $("c4now").textContent = `${D.Qh[i1] > 0 ? Math.round(D.Qh[i1]) + " W on" : "heater off"} · ${D.E[i1].toFixed(2)} kWh so far`; }
+}
+const P_trim = P.trim; if (P_trim) $("c4trim").style.display = "";
 
 // ---------- playback ----------
 let T = clamp(D.start, 0, D.tend), playing = false, last = 0;

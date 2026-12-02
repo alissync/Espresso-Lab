@@ -425,94 +425,14 @@ for msg in hx.notes(R):
     st.warning(msg, icon="⚠️")
 
 step(3, "Watch it run")
-st.caption("Press ▶ to play the morning, drag along the timeline, or jump straight to a shot with the buttons underneath.")
+st.caption("Press ▶ to play the morning, drag along the timeline, or jump straight to a shot with the buttons underneath. The live charts below the machine follow along.")
 machine_view.render(R)
 
 # ----------------------------------------------------------------------------
 # Charts
 # ----------------------------------------------------------------------------
-def shade_events(f, R, steam=True):
-    for a in R.at:
-        f.add_vrect(x0=a / 60, x1=(a + hx.SHOT) / 60, fillcolor=BLUE, opacity=.16, line_width=0, layer="below")
-        if steam and R.p["steam"]:
-            f.add_vrect(x0=(a + hx.SHOT + 10) / 60, x1=(a + hx.SHOT + 50) / 60, fillcolor=PINK, opacity=.10, line_width=0, layer="below")
-
-
-def fig_timeline(R):
-    rec, tm = R.rec, R.rec["t"] / 60
-    f = go.Figure()
-    shade_events(f, R)
-    f.add_trace(go.Scatter(x=tm, y=np.where(rec["Qh"] > 0, 14.0, np.nan), mode="lines", name="Heater on",
-                           line=dict(color="#ff6a1f", width=7), hoverinfo="skip"))
-    f.add_trace(go.Scatter(x=tm, y=rec["Tb"], name="Steam boiler", line=dict(color=RED, width=2.2)))
-    f.add_trace(go.Scatter(x=tm, y=rec["hx"], name="HX outlet", line=dict(color="#e0a800", width=1.6, dash="dot")))
-    f.add_trace(go.Scatter(x=tm, y=rec["Tg"], name="Group", line=dict(color=COPPER, width=2.6)))
-    f.add_trace(go.Scatter(x=tm, y=rec["brew"], name="Brew water", mode="markers", marker=dict(color=BLUE, size=5)))
-    if R.ready < hx.TEND:
-        f.add_vline(x=R.ready / 60, line=dict(color=GREEN, dash="dash", width=1.5),
-                    annotation_text=f"ready {R.ready / 60:.1f} min", annotation_font_color=GREEN, annotation_position="top left")
-    f.update_layout(title="Temperatures over the session", height=430, hovermode="x unified",
-                    xaxis=dict(title="Time (min)", range=[0, 45]), yaxis=dict(title=f"Temperature ({DEG})", range=[10, 135]),
-                    legend=dict(orientation="h", y=1.02, yanchor="bottom", x=1, xanchor="right"), margin=dict(t=70, b=10, l=10, r=10))
-    return f
-
-
-SHOT_COLS = [BLUE, "#e0a800", COPPER, "#b48ead"]
-
-
-def fig_shots(R, title="Brew temperature through each shot"):
-    f = go.Figure()
-    f.add_hrect(y0=92, y1=95, fillcolor=GREEN, opacity=.12, line_width=0, annotation_text="92–95 °C target",
-                annotation_position="top left", annotation_font_color=GREEN)
-    vals = []
-    for k, s in enumerate(R.shots):
-        f.add_trace(go.Scatter(x=s.pts[:, 0], y=s.pts[:, 1], name=f"Shot {k + 1} · {s.mean:.1f} °C",
-                               line=dict(color=SHOT_COLS[k], width=3.4 if k == 0 else 2.2)))
-        vals.extend(s.pts[:, 1])
-    f.update_layout(title=title, height=430, xaxis=dict(title="Time into shot (s)", range=[0, 27]),
-                    yaxis=dict(title=f"Brew temperature ({DEG})", range=[math.floor(min([88] + vals)) - 1, math.ceil(max([97] + vals)) + 1]),
-                    legend=dict(orientation="h", y=-0.22, yanchor="top", x=0), margin=dict(t=50, b=10, l=10, r=10))
-    return f
-
-
-def fig_seg(R):
-    rec = R.rec
-    f = go.Figure(go.Heatmap(x=rec["t"] / 60, y=[f"{i + 1}" for i in range(hx.NSEG)], z=rec["seg"].T, colorscale=THERMAL,
-                             zmin=20, zmax=125, colorbar=dict(title=DEG, thickness=12),
-                             hovertemplate="t = %{x:.1f} min<br>segment %{y}<br>%{z:.1f} °C<extra></extra>"))
-    f.update_layout(title="Water temperature along the HX tube (inlet at the bottom)", height=330,
-                    xaxis_title="Time (min)", yaxis_title="Segment", margin=dict(t=50, b=10, l=10, r=10))
-    return f
-
-
-def fig_power(R):
-    rec, tm = R.rec, R.rec["t"] / 60
-    f = go.Figure()
-    shade_events(f, R, steam=False)
-    f.add_trace(go.Scatter(x=tm, y=rec["Qh"], name="Boiler heater (W)", line=dict(color="#ff6a1f", width=1.4, shape="hv"),
-                           fill="tozeroy", fillcolor="rgba(255,106,31,.15)"))
-    if R.p["trim"]:
-        f.add_trace(go.Scatter(x=tm, y=rec["Qt"], name="Trim heater (W)", line=dict(color="#e9c46a", width=1.4)))
-    f.add_trace(go.Scatter(x=tm, y=rec["E"] / 3.6e6, name="Energy used (kWh)", yaxis="y2", line=dict(color="#b48ead", width=2.6)))
-    f.update_layout(title="Heater power and energy use", height=330, xaxis=dict(title="Time (min)", range=[0, 45]),
-                    yaxis=dict(title="Power (W)", rangemode="tozero"), yaxis2=dict(title="kWh", overlaying="y", side="right", showgrid=False, rangemode="tozero"),
-                    legend=dict(orientation="h", y=1.02, yanchor="bottom", x=1, xanchor="right"), margin=dict(t=70, b=10, l=10, r=10))
-    return f
-
-
 step(4, "Dig into the results")
-tab_s, tab_c, tab_w, tab_r, tab_m = st.tabs(["📈 Charts", "⚖️ Compare designs", "🧭 Geometry sweep", "📄 Report & parts", "🔬 The science"])
-
-with tab_s:
-    a, b = st.columns([1.35, 1])
-    a.plotly_chart(fig_timeline(R), width="stretch")
-    b.plotly_chart(fig_shots(R), width="stretch")
-    a, b = st.columns(2)
-    a.plotly_chart(fig_seg(R), width="stretch")
-    b.plotly_chart(fig_power(R), width="stretch")
-    df = pd.DataFrame([{"Shot": k + 1, f"Start ({DEG})": s.start, f"Mean ({DEG})": s.mean, "Swing (K)": s.swing}
-                       for k, s in enumerate(R.shots)]).set_index("Shot")
-    st.dataframe(df.style.format("{:.1f}"), width="stretch")
+tab_c, tab_w, tab_r, tab_m = st.tabs(["⚖️ Compare designs", "🧭 Geometry sweep", "📄 Report & parts", "🔬 The science"])
 
 with tab_c:
     designs = [(hx.PRESET_LABELS[n], sim(hx.presets(n))) for n in hx.PRESET_NAMES]

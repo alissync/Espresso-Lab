@@ -95,7 +95,7 @@ def payload(R: hx.Result) -> dict:
     brew = np.where(np.isnan(rec["brew"]), -1, rec["brew"])
     return dict(
         t=_r(rec["t"], 1), Tb=_r(rec["Tb"]), Tg=_r(rec["Tg"]), hx=_r(rec["hx"]),
-        brew=_r(brew), Qh=_r(rec["Qh"], 0), Qt=_r(rec["Qt"], 0),
+        brew=_r(brew), Qh=_r(rec["Qh"], 0), Qt=_r(rec["Qt"], 0), E=_r(rec["E"] / 3.6e6, 4),
         seg=np.round(rec["seg"], 1).tolist(),
         at=[float(a) for a in R.at], shot=hx.SHOT, ready=R.ready, tend=hx.TEND,
         tube=_r(pts, 1), segs=[_r(s, 1) for s in segs], fins=fins,
