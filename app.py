@@ -1,4 +1,4 @@
-"""HX Espresso Lab — interactive simulation of a heat-exchanger espresso machine.
+"""Espresso Lab — interactive simulation of a heat-exchanger espresso machine.
 
 Run locally:   streamlit run app.py
 """
@@ -15,7 +15,7 @@ import streamlit as st
 import hx_model as hx
 import machine_view
 
-st.set_page_config(page_title="HX Espresso Lab", page_icon="☕", layout="wide")
+st.set_page_config(page_title="Espresso Lab", page_icon="☕", layout="wide")
 
 # ----------------------------------------------------------------------------
 # Look and feel: cute café theme
@@ -185,7 +185,7 @@ design_label = hx.PRESET_LABELS.get(st.session_state.design_name, "Custom design
 # ----------------------------------------------------------------------------
 # Header
 # ----------------------------------------------------------------------------
-st.markdown("""<div class="hero"><h1>☕ HX Espresso Lab</h1>
+st.markdown("""<div class="hero"><h1>☕ Espresso Lab</h1>
 <p>A transient simulation of a heat-exchanger espresso machine. The machine warms up from 20 °C, idles until
 30 minutes, pulls four 27-second shots at 2 g/s, optionally steams milk after each, and runs to 45 minutes.
 Pick a preset or change the design in the sidebar.</p></div>""", unsafe_allow_html=True)

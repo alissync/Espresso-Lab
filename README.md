@@ -1,4 +1,4 @@
-# HX Espresso Lab
+# Espresso Lab
 
 An interactive Streamlit simulation of a heat-exchanger (HX) espresso machine. It models warm-up, idle,
 four espresso shots and milk steaming, and shows an animated cutaway of the machine coloured by temperature.
