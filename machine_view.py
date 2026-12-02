@@ -1,0 +1,114 @@
+"""Animated cutaway of the HX espresso machine.
+
+Builds a JSON payload from a simulation result and renders
+components/machine.html (SVG + JavaScript) inside the Streamlit page.
+Playback runs entirely in the browser, so it is smooth and does not
+re-run the Python script.
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import streamlit as st
+
+import hx_model as hx
+
+_DIR = Path(__file__).parent / "components"
+_TEMPLATES = {"cute": "machine_cute.html", "realistic": "machine.html"}
+
+# Boiler sits at x 110..710, y 150..400 in the 1200 x 640 drawing.
+_BX, _BY, _SX, _SY = 110.0, 150.0, 600.0 / 320.0, 250.0 / 200.0
+
+
+def _map(pts: np.ndarray) -> np.ndarray:
+    """Map the original 640 x 410 cutaway coordinates into the new drawing."""
+    out = np.empty_like(pts, dtype=float)
+    out[:, 0] = _BX + (pts[:, 0] - 70) * _SX
+    out[:, 1] = _BY + (pts[:, 1] - 80) * _SY
+    return out
+
+
+def _mround(x: float) -> int:
+    return int(math.floor(x + 0.5))
+
+
+def tube_points(R: hx.Result) -> np.ndarray:
+    """Path of the HX tube (port of hxPoints in hx_app.m), in drawing coordinates."""
+    p, g, y = R.p, R.g, 212.0
+    if p["geo"] == "helix":
+        n = max(3, min(14, _mround(g["L"] / (math.pi * g["coil"]))))
+        A = min(52, 14 + g["coil"] * 1000 * 0.45)
+        s = np.linspace(0, 1, n * 24 + 1)
+        x = 95 + 270 * s + A * 0.18 * np.cos(2 * np.pi * n * s) - A * 0.18
+        mid = np.column_stack([x, y + A * np.sin(2 * np.pi * n * s)])
+        pts = np.vstack([[40, y], [95, y], mid, [365, y], [400, y]])
+    elif p["geo"] == "serp":
+        n = max(1, min(6, _mround(g["L"] / (0.88 * g["Lb"]))))
+        lst = [[40, 252]]
+        for i in range(n):
+            yy = 252 - i * 14
+            lst += [[95, yy], [365, yy]] if i % 2 == 0 else [[365, yy], [95, yy]]
+            if i < n - 1:
+                lst.append([lst[-1][0], yy - 14])
+        lst.append([400, lst[-1][1]])
+        pts = np.array(lst, float)
+    else:
+        pts = np.array([[40, y], [400, y]], float)
+    return _map(pts)
+
+
+def _chunks(pts: np.ndarray, n: int) -> list[np.ndarray]:
+    """Split a polyline into n pieces of equal length."""
+    d = np.concatenate([[0], np.cumsum(np.hypot(np.diff(pts[:, 0]), np.diff(pts[:, 1])))])
+    T = d[-1]
+
+    def at(s):
+        i = min(max(int(np.searchsorted(d, s)), 1), len(d) - 1)
+        f = (s - d[i - 1]) / max(d[i] - d[i - 1], 1e-12)
+        return pts[i - 1] + f * (pts[i] - pts[i - 1])
+
+    out = []
+    for j in range(n):
+        a, b = T * j / n, T * (j + 1) / n
+        inside = (d > a) & (d < b)
+        out.append(np.vstack([at(a), pts[inside], at(b)]))
+    return out
+
+
+def _r(a, nd=2):
+    return np.round(np.asarray(a, float), nd).tolist()
+
+
+def payload(R: hx.Result) -> dict:
+    p, rec = R.p, R.rec
+    pts = tube_points(R)
+    segs = _chunks(pts, hx.NSEG)
+    fins = []
+    if p["geo"] == "fin":
+        y = pts[0, 1]
+        for x in np.arange(166, 655, 13):
+            k = min(hx.NSEG - 1, int((x - 166) / (655 - 166) * hx.NSEG))
+            fins.append([round(float(x), 1), round(float(y), 1), k])
+    brew = np.where(np.isnan(rec["brew"]), -1, rec["brew"])
+    return dict(
+        t=_r(rec["t"], 1), Tb=_r(rec["Tb"]), Tg=_r(rec["Tg"]), hx=_r(rec["hx"]),
+        brew=_r(brew), Qh=_r(rec["Qh"], 0), Qt=_r(rec["Qt"], 0),
+        seg=np.round(rec["seg"], 1).tolist(),
+        at=[float(a) for a in R.at], shot=hx.SHOT, ready=R.ready, tend=hx.TEND,
+        tube=_r(pts, 1), segs=[_r(s, 1) for s in segs], fins=fins,
+        p=dict(geo=p["geo"], mat=p["mat"], bm=p["bm"], ins=p["ins"], it=p["it"], ctrl=p["ctrl"],
+               gic=p["gic"], trim=bool(p["trim"]), rec=p["rec"], steam=bool(p["steam"]),
+               d=p["d"], P=p["P"], pt=p["pt"], ts=p["ts"], tt=p["tt"]),
+        ctrlName=hx.CTRL[p["ctrl"]]["name"],
+    )
+
+
+def render(R: hx.Result, style: str = "cute", start_t: float | None = None, height="content"):
+    data = payload(R)
+    data["start"] = float(R.at[0] + 12 if start_t is None else start_t)
+    template = (_DIR / _TEMPLATES[style]).read_text(encoding="utf-8")
+    html = template.replace("/*__DATA__*/null", json.dumps(data, separators=(",", ":")))
+    st.iframe(html, height=height)

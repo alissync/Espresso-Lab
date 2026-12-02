@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--out:#4a2c2a;--ink:#4a2c2a;--mute:#8c6a5e;--pink:#ff7aa2;--pinkd:#e0577f;--mint:#7fd8c3;--cream:#fff8f0;--sun:#ffd86b}
+*{box-sizing:border-box}
+body{margin:0;background:transparent;color:var(--ink);font:15px/1.35 Fredoka,"Baloo 2","Trebuchet MS",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:2px 4px 8px}
+.hud{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 0 10px}
+.clock{display:flex;align-items:center;gap:8px}
+#clock{font:700 30px/1 Fredoka,system-ui,sans-serif;font-variant-numeric:tabular-nums;background:#fff;border:3px solid var(--out);border-radius:14px;padding:4px 12px;box-shadow:0 4px 0 var(--out)}
+.chip{padding:5px 12px;border-radius:999px;font-weight:600;font-size:14px;border:3px solid var(--out);box-shadow:0 3px 0 var(--out);white-space:nowrap;background:#fff}
+.reads{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.rd{background:#fff;border:3px solid var(--out);border-radius:14px;padding:3px 10px 4px;box-shadow:0 3px 0 var(--out);min-width:92px}
+.rd span{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--mute)}
+.rd i{width:11px;height:11px;border-radius:50%;background:var(--c,#ccc);border:2px solid var(--out)}
+.rd b{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rd small{color:var(--mute);font-size:12px;margin-left:3px}
+.seg{display:flex;background:#fff;border:3px solid var(--out);border-radius:999px;padding:3px;box-shadow:0 3px 0 var(--out)}
+.seg button{background:none;border:0;color:var(--mute);padding:5px 12px;border-radius:999px;font:600 13.5px Fredoka,system-ui,sans-serif;cursor:pointer}
+.seg button.on{background:var(--pink);color:#fff}
+svg{width:100%;height:auto;display:block;border-radius:22px;border:4px solid var(--out);box-shadow:0 6px 0 var(--out)}
+.legend{display:flex;align-items:center;gap:8px;justify-content:flex-end;font-size:12.5px;color:var(--mute);margin:12px 4px 0}
+.legend .bar{width:200px;height:12px;border-radius:6px;border:2px solid var(--out);background:linear-gradient(90deg,#7ec8ff,#7fe0c8 28%,#ffd86b 52%,#ff9f5a 72%,#ff5e6c)}
+.ctl{display:flex;gap:10px;align-items:center;margin-top:8px}
+.btn3d{border:3px solid var(--out);box-shadow:0 4px 0 var(--out);cursor:pointer;transition:transform .06s,box-shadow .06s}
+.btn3d:active{transform:translateY(3px);box-shadow:0 1px 0 var(--out)}
+#play{flex:none;width:52px;height:52px;border-radius:50%;background:var(--pink);color:#fff;font-size:19px}
+button:focus-visible,select:focus-visible{outline:3px solid #7ec8ff;outline-offset:2px}
+.track{position:relative;flex:1;height:58px;background:#fff;border:3px solid var(--out);border-radius:16px;cursor:pointer;touch-action:none;overflow:hidden;box-shadow:0 4px 0 var(--out)}
+.track canvas{position:absolute;inset:0;width:100%;height:100%}
+select{background:#fff;color:var(--ink);border:3px solid var(--out);border-radius:12px;padding:7px;font:600 14px Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--out)}
+.opt{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ink);white-space:nowrap;font-weight:500}
+.opt input{width:18px;height:18px;accent-color:var(--pink)}
+.jumps{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.jumps button{background:var(--sun);color:var(--ink);border-radius:999px;padding:6px 14px;font:600 14px Fredoka,system-ui,sans-serif}
+.jumps button:nth-child(n+3){background:#bfe9ff}
+.jumps button:last-child{background:#ffd1dc}
+.lab{font:600 14px Fredoka,system-ui,sans-serif;fill:var(--ink)}
+.tag rect{fill:#fff;stroke:var(--out);stroke-width:3}
+.tag text{font:600 13px Fredoka,system-ui,sans-serif;fill:var(--ink)}
+@keyframes rise{0%{transform:translateY(0);opacity:0}12%{opacity:1}100%{transform:translateY(var(--h));opacity:0}}
+@keyframes puff{0%{transform:translate(0,0) scale(.4);opacity:0}20%{opacity:1}100%{transform:translate(var(--dx),-80px) scale(1.5);opacity:0}}
+@keyframes wave{from{transform:translateX(0)}to{transform:translateX(-40px)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes pop{0%{transform:scale(.6) rotate(-8deg)}60%{transform:scale(1.08) rotate(3deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.1)}}
+@keyframes swirl{0%{opacity:0;transform:translateY(6px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-16px)}}
+@keyframes zz{0%{opacity:0;transform:translate(0,0)}30%{opacity:1}100%{opacity:0;transform:translate(14px,-22px)}}
+.bub{animation:rise var(--d) linear infinite;animation-delay:var(--dl)}
+.puff{animation:puff 1.7s ease-out infinite;animation-delay:var(--dl);transform-box:fill-box;transform-origin:center}
+.wave{animation:wave 1.8s linear infinite}
+.bob{animation:bob 2.4s ease-in-out infinite}
+.pop{animation:pop .45s ease-out;transform-box:fill-box;transform-origin:center}
+.tw{animation:twinkle 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.swirl{animation:swirl 2s ease-out infinite}
+.zz{animation:zz 2.4s ease-out infinite}
+@media (prefers-reduced-motion:reduce){.bub,.puff,.wave,.bob,.pop,.tw,.swirl,.zz{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hud">
+    <div class="clock"><span id="clock">00:00</span><span id="phase" class="chip">Idle</span></div>
+    <div class="reads">
+      <div class="rd"><span><i id="cB"></i>Boiler</span><b id="rB">–</b><small id="rBar"></small></div>
+      <div class="rd"><span><i id="cX"></i>HX out</span><b id="rX">–</b></div>
+      <div class="rd"><span><i id="cG"></i>Group</span><b id="rG">–</b></div>
+      <div class="rd"><span><i id="cW"></i>Brew</span><b id="rW">–</b></div>
+      <div class="rd"><span><i id="cH"></i>Heater</span><b id="rH">–</b></div>
+    </div>
+    <div class="seg" role="group" aria-label="Colours">
+      <button id="mT" class="on">Thermal</button><button id="mN">Natural</button>
+    </div>
+  </div>
+
+  <svg id="m" viewBox="0 0 1200 640" role="img" aria-label="Cartoon cutaway of the espresso machine">
+    <defs>
+      <pattern id="dots" width="44" height="44" patternUnits="userSpaceOnUse"><rect width="44" height="44" fill="#ffefe2"/><circle cx="11" cy="11" r="5" fill="#ffd8c6"/><circle cx="33" cy="33" r="5" fill="#ffd8c6"/></pattern>
+      <linearGradient id="bodyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ce9d6"/><stop offset="1" stop-color="#6fcfb8"/></linearGradient>
+      <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop id="w0" offset="0"/><stop id="w1" offset="1"/></linearGradient>
+      <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dfe8ee"/><stop offset="1" stop-color="#b8c7d1"/></linearGradient>
+      <linearGradient id="metalH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b8c7d1"/><stop offset=".35" stop-color="#ffffff"/><stop offset="1" stop-color="#c4d2db"/></linearGradient>
+      <linearGradient id="coffeeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a56a"/><stop offset=".18" stop-color="#9a5a32"/><stop offset="1" stop-color="#6b3a1f"/></linearGradient>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="flat" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="6" stdDeviation="0" flood-color="#4a2c2a" flood-opacity=".22"/></filter>
+      <clipPath id="boilerIn"><rect x="116" y="156" width="588" height="238" rx="119"/></clipPath>
+      <clipPath id="cupIn"><path d="M921 506 L989 506 Q986 548 968 553 L942 553 Q924 548 921 506 Z"/></clipPath>
+      <clipPath id="bodyClip"><rect x="52" y="76" width="1096" height="484" rx="48"/></clipPath>
+      <pattern id="wool" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#fff1c9"/><path d="M0 10 Q7 3 14 9" stroke="#f0cf7a" stroke-width="2" fill="none"/></pattern>
+      <pattern id="aer" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#d7ecff"/><circle cx="3" cy="3" r="2" fill="#fff"/><circle cx="9" cy="8" r="1.6" fill="#a9d4f5"/></pattern>
+    </defs>
+
+    <!-- café scene -->
+    <rect width="1200" height="640" fill="url(#dots)"/>
+    <g id="awning"></g>
+    <rect x="0" y="556" width="1200" height="18" fill="#f6c48f" stroke="#4a2c2a" stroke-width="5"/>
+    <rect x="0" y="574" width="1200" height="70" fill="#e9a86e" stroke="#4a2c2a" stroke-width="5"/>
+    <path d="M0 604 H1200 M180 574 V640 M520 574 V640 M880 574 V640" stroke="#c98650" stroke-width="3"/>
+
+    <!-- machine body -->
+    <rect x="120" y="548" width="70" height="20" rx="8" fill="#4a2c2a"/><rect x="1010" y="548" width="70" height="20" rx="8" fill="#4a2c2a"/>
+    <rect x="52" y="76" width="1096" height="484" rx="48" fill="url(#bodyG)" stroke="#4a2c2a" stroke-width="6" filter="url(#flat)"/>
+    <g clip-path="url(#bodyClip)"><rect x="52" y="506" width="1096" height="60" fill="#5fbfa9"/><path d="M52 506 H1148" stroke="#4a2c2a" stroke-width="4"/></g>
+    <ellipse cx="200" cy="96" rx="110" ry="10" fill="#fff" opacity=".45"/>
+    <g fill="#fff" class="tw"><path d="M1130 470 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4z"/></g>
+    <g fill="#fff" class="tw" style="animation-delay:-1.1s"><path d="M70 470 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z"/></g>
+    <!-- window into the machine -->
+    <rect x="84" y="96" width="690" height="368" rx="34" fill="#fff8f0" stroke="#4a2c2a" stroke-width="5"/>
+    <rect x="96" y="108" width="666" height="344" rx="26" fill="none" stroke="#ffc2d3" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>
+
+    <g id="back"></g>
+    <g id="ins"></g>
+    <!-- boiler -->
+    <rect x="110" y="150" width="600" height="250" rx="125" fill="#fffaf3" stroke="#4a2c2a" stroke-width="17"/>
+    <rect id="shellRing" x="110" y="150" width="600" height="250" rx="125" fill="none" stroke-width="8"/>
+    <g clip-path="url(#boilerIn)">
+      <rect x="110" y="150" width="600" height="250" fill="#fffaf3"/>
+      <rect id="steamTint" x="110" y="150" width="600" height="92" fill="#fff" opacity="0"/>
+      <rect id="waterBody" x="100" y="240" width="620" height="170" fill="url(#water)"/>
+      <path class="wave" d="M60 241 q10 -9 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V250 H60 Z" fill="#fff" opacity=".55"/>
+      <path class="wave" d="M60 241 q10 -9 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0" stroke="#4a2c2a" stroke-width="3" fill="none"/>
+      <g id="heater"></g>
+      <g id="sparks" opacity="0"></g>
+      <g id="bubbles" opacity="0"></g>
+      <g id="tube"></g>
+      <!-- boiler face -->
+      <g id="face" class="bob">
+        <ellipse cx="333" cy="216" rx="15" ry="8" fill="#ff9fb8" opacity=".75"/><ellipse cx="487" cy="216" rx="15" ry="8" fill="#ff9fb8" opacity=".75"/>
+        <g id="eOpen"><circle cx="362" cy="196" r="9" fill="#4a2c2a"/><circle cx="458" cy="196" r="9" fill="#4a2c2a"/><circle cx="365" cy="192" r="3" fill="#fff"/><circle cx="461" cy="192" r="3" fill="#fff"/></g>
+        <g id="eClosed" fill="none" stroke="#4a2c2a" stroke-width="4" stroke-linecap="round"><path d="M351 197 q11 8 22 0"/><path d="M447 197 q11 8 22 0"/></g>
+        <g id="eHappy" fill="none" stroke="#4a2c2a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M351 200 l11 -10 11 10"/><path d="M447 200 l11 -10 11 10"/></g>
+        <g id="eSquint" fill="none" stroke="#4a2c2a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M353 190 l14 7 -14 7"/><path d="M467 190 l-14 7 14 7"/></g>
+        <path id="mSmile" d="M398 212 q12 12 24 0" fill="none" stroke="#4a2c2a" stroke-width="4" stroke-linecap="round"/>
+        <path id="mBig" d="M394 210 q16 22 32 0 z" fill="#c2484f" stroke="#4a2c2a" stroke-width="3.5" stroke-linejoin="round"/>
+        <ellipse id="mO" cx="410" cy="214" rx="6" ry="7" fill="#c2484f" stroke="#4a2c2a" stroke-width="3"/>
+        <path id="mFlat" d="M402 215 h16" stroke="#4a2c2a" stroke-width="4" stroke-linecap="round"/>
+        <path id="mWavy" d="M396 215 q5 -6 10 0 t10 0 t10 0" fill="none" stroke="#4a2c2a" stroke-width="3.5" stroke-linecap="round"/>
+        <g id="zzz"><text x="490" y="182" class="lab zz" style="font-size:18px">z</text><text x="506" y="168" class="lab zz" style="font-size:14px;animation-delay:-.8s">z</text></g>
+        <path id="sweat" d="M500 178 q8 12 0 16 q-8 -4 0 -16z" fill="#9fd8ff" stroke="#4a2c2a" stroke-width="2.5"/>
+      </g>
+    </g>
+    <g id="front"></g>
+
+    <!-- steam wand + pitcher -->
+    <path d="M676 190 L770 190 L770 206" stroke="#4a2c2a" stroke-width="16" fill="none" stroke-linejoin="round"/>
+    <path d="M676 190 L770 190 L770 206" stroke="#dfe8ee" stroke-width="8" fill="none" stroke-linejoin="round"/>
+    <circle cx="770" cy="220" r="19" fill="#ff7aa2" stroke="#4a2c2a" stroke-width="5"/><circle cx="764" cy="213" r="5" fill="#fff" opacity=".7"/>
+    <path d="M770 240 L770 430 Q770 458 792 486" stroke="#4a2c2a" stroke-width="15" fill="none" stroke-linecap="round"/>
+    <path d="M770 240 L770 430 Q770 458 792 486" stroke="#dfe8ee" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path d="M748 474 L834 474 L846 464 L840 482 L830 548 Q828 556 820 556 L762 556 Q754 556 752 548 Z" fill="url(#metalH)" stroke="#4a2c2a" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M755 484 L827 484 L825 500 L757 500 Z" fill="#fffdf8"/>
+    <g fill="#fffdf8" stroke="#4a2c2a" stroke-width="2.5"><circle cx="768" cy="486" r="7"/><circle cx="784" cy="482" r="8"/><circle cx="802" cy="484" r="7"/><circle cx="818" cy="486" r="6"/></g>
+    <path d="M762 506 L764 544" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+    <g id="plume" opacity="0"></g>
+
+    <!-- group -->
+    <g id="group">
+      <rect x="872" y="234" width="166" height="20" rx="8" fill="url(#metal)" stroke="#4a2c2a" stroke-width="5"/>
+      <g id="gshape" stroke="#4a2c2a" stroke-width="5" stroke-linejoin="round">
+        <rect x="895" y="252" width="120" height="26" rx="10" fill="url(#metal)"/>
+        <ellipse cx="955" cy="302" rx="78" ry="36" fill="url(#metal)"/>
+        <rect x="905" y="300" width="100" height="74" rx="14" fill="url(#metal)"/>
+        <rect x="895" y="330" width="120" height="16" rx="8" fill="#ffd86b"/>
+        <rect x="891" y="370" width="128" height="38" rx="14" fill="url(#metal)"/>
+      </g>
+      <g id="gtint" opacity="0">
+        <rect x="895" y="252" width="120" height="26" rx="10"/><ellipse cx="955" cy="302" rx="78" ry="36"/>
+        <rect x="905" y="300" width="100" height="74" rx="14"/><rect x="891" y="370" width="128" height="38" rx="14"/>
+      </g>
+      <ellipse cx="925" cy="296" rx="22" ry="7" fill="#fff" opacity=".7"/>
+      <g id="trim" style="display:none">
+        <rect x="891" y="394" width="128" height="12" rx="6" fill="#ffd1dc" stroke="#4a2c2a" stroke-width="3"/>
+        <rect id="trimGlow" x="891" y="394" width="128" height="12" rx="6" fill="#ff7a45" filter="url(#glow)" opacity="0"/>
+      </g>
+      <circle cx="984" cy="262" r="10" fill="#dfe8ee" stroke="#4a2c2a" stroke-width="4"/>
+      <path d="M984 262 L1046 192" stroke="#4a2c2a" stroke-width="13" stroke-linecap="round"/>
+      <path d="M984 262 L1046 192" stroke="#dfe8ee" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="1050" cy="186" r="15" fill="#ff7aa2" stroke="#4a2c2a" stroke-width="5"/><circle cx="1045" cy="181" r="4" fill="#fff" opacity=".75"/>
+      <rect x="950" y="226" width="10" height="12" fill="#dfe8ee" stroke="#4a2c2a" stroke-width="3"/>
+      <circle cx="955" cy="206" r="22" fill="#fff" stroke="#4a2c2a" stroke-width="5"/>
+      <g id="gticks"></g>
+      <line id="gneedle" x1="955" y1="206" x2="955" y2="192" stroke="#ff5e6c" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="955" cy="206" r="3.5" fill="#4a2c2a"/>
+      <!-- portafilter -->
+      <path d="M901 406 L1009 406 L999 438 Q955 450 911 438 Z" fill="url(#metalH)" stroke="#4a2c2a" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M1003 414 Q1070 404 1138 398 Q1156 404 1150 420 Q1070 428 1001 434 Z" fill="#6b4a42" stroke="#4a2c2a" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M1016 414 Q1070 408 1130 403" stroke="#fff" stroke-opacity=".45" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <rect x="936" y="440" width="38" height="12" rx="4" fill="#dfe8ee" stroke="#4a2c2a" stroke-width="4"/>
+      <rect x="940" y="450" width="10" height="14" rx="3" fill="#dfe8ee" stroke="#4a2c2a" stroke-width="3.5"/>
+      <rect x="960" y="450" width="10" height="14" rx="3" fill="#dfe8ee" stroke="#4a2c2a" stroke-width="3.5"/>
+    </g>
+    <g id="streams" opacity="0">
+      <path id="sm1" d="M945 464 L945 522" stroke="#7a4426" stroke-width="6" stroke-linecap="round"/>
+      <path id="sm2" d="M965 464 L965 522" stroke="#7a4426" stroke-width="6" stroke-linecap="round"/>
+      <path id="sm1d" d="M945 464 L945 522" stroke="#c98a55" stroke-width="2.5" stroke-dasharray="4 8" stroke-linecap="round"/>
+      <path id="sm2d" d="M965 464 L965 522" stroke="#c98a55" stroke-width="2.5" stroke-dasharray="4 8" stroke-linecap="round"/>
+    </g>
+    <!-- cup -->
+    <ellipse cx="955" cy="560" rx="66" ry="11" fill="#fff" stroke="#4a2c2a" stroke-width="5"/>
+    <path d="M993 512 q30 0 26 22 q-4 16 -28 12" stroke="#4a2c2a" stroke-width="14" fill="none" stroke-linecap="round"/>
+    <path d="M993 512 q30 0 26 22 q-4 16 -28 12" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M913 500 L997 500 Q994 552 970 558 L940 558 Q916 552 913 500 Z" fill="#fff" stroke="#4a2c2a" stroke-width="5" stroke-linejoin="round"/>
+    <g clip-path="url(#cupIn)"><rect id="coffee" x="913" y="560" width="84" height="60" fill="url(#coffeeG)"/></g>
+    <ellipse cx="955" cy="502" rx="42" ry="6" fill="none" stroke="#4a2c2a" stroke-width="4"/>
+    <g id="cupFace">
+      <circle cx="941" cy="536" r="3.8" fill="#4a2c2a"/><circle cx="969" cy="536" r="3.8" fill="#4a2c2a"/>
+      <ellipse cx="932" cy="543" rx="6" ry="3.5" fill="#ff9fb8"/><ellipse cx="978" cy="543" rx="6" ry="3.5" fill="#ff9fb8"/>
+      <path id="cupMouth" d="M949 543 q6 6 12 0" fill="none" stroke="#4a2c2a" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g id="cupSteam" opacity="0" fill="none" stroke="#c9b8ae" stroke-width="4" stroke-linecap="round">
+      <path class="swirl" d="M940 492 q-8 -10 0 -20 t0 -20"/><path class="swirl" d="M968 492 q8 -10 0 -20 t0 -20" style="animation-delay:-1s"/>
+    </g>
+    <!-- drip tray -->
+    <rect x="862" y="570" width="236" height="20" rx="8" fill="url(#metal)" stroke="#4a2c2a" stroke-width="5"/>
+    <!-- feedback badge -->
+    <g id="badge" opacity="0" transform="translate(1072 470)">
+      <g id="badgeInner">
+        <path id="badgeStar" d="M0 -46 L13 -16 L45 -14 L20 6 L28 38 L0 21 L-28 38 L-20 6 L-45 -14 L-13 -16 Z" fill="#ffd86b" stroke="#4a2c2a" stroke-width="5" stroke-linejoin="round"/>
+        <text id="badgeTxt" x="0" y="68" text-anchor="middle" class="lab" style="font-size:17px;paint-order:stroke;stroke:#fff;stroke-width:6px">Perfect!</text>
+      </g>
+    </g>
+    <!-- pressure gauge -->
+    <g id="gauge">
+      <circle cx="1085" cy="118" r="56" fill="#ffd1dc" stroke="#4a2c2a" stroke-width="6"/>
+      <circle cx="1085" cy="118" r="45" fill="#fff" stroke="#4a2c2a" stroke-width="3"/>
+      <g id="pticks"></g>
+      <text id="pread" x="1085" y="146" text-anchor="middle" class="lab" style="font-size:11px">0.00 bar</text>
+      <path id="pneedle" d="M1085 118 L1081 122 L1085 80 L1089 122 Z" fill="#ff5e6c" stroke="#4a2c2a" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="1085" cy="118" r="7" fill="#4a2c2a"/>
+    </g>
+    <!-- tags -->
+    <g class="tag" id="tagBoil"><rect x="118" y="428" width="122" height="30" rx="15"/><text x="179" y="448" text-anchor="middle">Steam boiler</text></g>
+    <g class="tag" id="tagHx"><rect x="252" y="428" width="138" height="30" rx="15"/><text x="321" y="448" text-anchor="middle">Heat exchanger</text></g>
+    <g class="tag" id="tagHeat"><rect x="402" y="428" width="92" height="30" rx="15"/><text x="448" y="448" text-anchor="middle">Heater</text></g>
+    <g class="tag"><rect x="1032" y="282" width="98" height="30" rx="15"/><text x="1081" y="302" text-anchor="middle">E61 group</text></g>
+    <g class="tag" id="tagSiph"><rect x="600" y="58" width="152" height="30" rx="15"/><text x="676" y="78" text-anchor="middle">Thermosiphon loop</text></g>
+    <g class="tag"><rect x="656" y="500" width="94" height="30" rx="15"/><text x="703" y="520" text-anchor="middle">Milk wand</text></g>
+  </svg>
+
+  <div class="legend"><span id="legLab">Colours show temperature</span><span>20 °C</span><span class="bar"></span><span>125 °C</span></div>
+
+  <div class="ctl">
+    <button id="play" class="btn3d" aria-label="Play">▶</button>
+    <div class="track" id="track" aria-label="Session timeline: click or drag to move through time"><canvas id="spark"></canvas><canvas id="cur"></canvas></div>
+    <select id="speed" aria-label="Playback speed">
+      <option value="15">15×</option><option value="30">30×</option><option value="60" selected>60×</option><option value="120">120×</option><option value="240">240×</option>
+    </select>
+    <label class="opt"><input type="checkbox" id="slow" checked> Slow-mo shots</label>
+  </div>
+  <div class="jumps" id="jumps"></div>
+</div>
+
+<script>
+{
+const D = /*__DATA__*/null;
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const OUT = "#4a2c2a";
+const N = D.t.length, DT = D.t[1] - D.t[0], P = D.p;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+const TS = [20, 50, 75, 95, 125];
+const RGB = [[126,200,255],[127,224,200],[255,216,107],[255,159,90],[255,94,108]];
+function tc(T){ T = clamp(isFinite(T) ? T : 20, 20, 125); let i = 0; while (i < 3 && T > TS[i+1]) i++;
+  const a = (T - TS[i]) / (TS[i+1] - TS[i]); return RGB[i].map((v, j) => Math.round(v + a * (RGB[i+1][j] - v))); }
+const css = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
+const mix = (c, d, f) => c.map((v, j) => Math.round(v + (d[j] - v) * f));
+const tcol = (T) => css(tc(T));
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const pd = (pts) => "M" + pts.map(p => p[0] + " " + p[1]).join("L");
+
+// awning
+{ const g = $("awning");
+  for (let i = 0; i < 21; i++) { const x = i * 60, c = i % 2 ? "#fff6ee" : "#ff8fa3";
+    el("path", { d: `M${x} -4 H${x + 60} V44 A30 22 0 0 1 ${x} 44 Z`, fill: c, stroke: OUT, "stroke-width": 4, "stroke-linejoin": "round" }, g); } }
+
+const SHELL = { cu: "#f2a46b", br: "#f6cf63", ss: "#c9d6df" };
+$("shellRing").setAttribute("stroke", SHELL[P.bm]);
+const METAL = { cu: "#f2a46b", br: "#f6cf63", ss: "#c9d6df", al: "#e6edf1" }[P.mat];
+
+// insulation
+const insW = { wool: Math.min(22, P.it * 1.2), aer: Math.min(18, P.it * 1.0), vac: 13 }[P.ins] || 0;
+if (insW) { const g = $("ins"), x = 110 - insW - 4, y = 150 - insW - 4, w = 600 + 2 * insW + 8, h = 250 + 2 * insW + 8, r = 125 + insW + 4;
+  if (P.ins === "vac") { el("rect", { x, y, width: w, height: h, rx: r, fill: "#f4f8fb", stroke: OUT, "stroke-width": 4 }, g);
+    el("rect", { x: x + 6, y: y + 6, width: w - 12, height: h - 12, rx: r - 6, fill: "none", stroke: "#9fb4c3", "stroke-width": 3, "stroke-dasharray": "3 8", "stroke-linecap": "round" }, g); }
+  else el("rect", { x, y, width: w, height: h, rx: r, fill: P.ins === "wool" ? "url(#wool)" : "url(#aer)", stroke: OUT, "stroke-width": 4 }, g); }
+
+// heater
+const hy = P.geo === "serp" ? 262 : 372;
+{ const pts = []; for (let x = 150, k = 0; x <= 670; x += 16, k++) pts.push([x, hy + (k % 2 ? 7 : -7)]);
+  const d = pd(pts), g = $("heater");
+  el("path", { d, stroke: OUT, "stroke-width": 10, fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  el("path", { d, stroke: "#ffc9b8", "stroke-width": 4.5, fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  el("path", { id: "heatOn", d, stroke: "#ff7a45", "stroke-width": 4.5, fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round", filter: "url(#glow)", opacity: 0 }, g);
+  const s = $("sparks");
+  for (let i = 0; i < 7; i++) { const x = 180 + i * 72, y = hy - 22 - (i % 2) * 6;
+    const p = el("path", { d: `M${x} ${y - 8} l2.5 5.5 5.5 2.5 -5.5 2.5 -2.5 5.5 -2.5 -5.5 -5.5 -2.5 5.5 -2.5z`, fill: "#ffd86b", stroke: OUT, "stroke-width": 1.5, class: "tw" }, s);
+    p.style.animationDelay = (-i * .3) + "s"; } }
+
+// bubbles
+{ const g = $("bubbles"); let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 34; i++) { const x = 150 + rnd() * 520, y = hy - 4 + rnd() * 12, r = 3 + rnd() * 4.5;
+    const c = el("circle", { cx: x, cy: y, r, fill: "#fff", "fill-opacity": .9, stroke: OUT, "stroke-width": 2, class: "bub" }, g);
+    c.style.setProperty("--h", (244 - y) + "px"); c.style.setProperty("--d", (1.3 + rnd() * 1.8) + "s"); c.style.setProperty("--dl", (-rnd() * 3) + "s"); } }
+
+// HX tube
+const tw = clamp(P.d * 0.85, 8, 20);
+const full = pd(D.tube);
+{ const g = $("tube");
+  el("path", { d: full, stroke: OUT, "stroke-width": tw + 9, fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  el("path", { id: "tubeMetal", d: full, stroke: METAL, "stroke-width": tw, fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  D.segs.forEach((s, i) => el("path", { id: "sg" + i, d: pd(s), "stroke-width": tw, fill: "none", "stroke-linejoin": "round" }, g));
+  el("path", { id: "tubeFlow", d: full, stroke: "#fff", "stroke-opacity": .85, "stroke-width": Math.max(3, tw * .42), fill: "none", "stroke-dasharray": "2 18", "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+  D.fins.forEach((f, i) => el("line", { id: "fn" + i, x1: f[0], x2: f[0], y1: f[1] - tw / 2 - 11, y2: f[1] + tw / 2 + 11, stroke: OUT, "stroke-width": 4.5, "stroke-linecap": "round" }, g)); }
+
+// pipes
+const t0 = D.tube[0], t1 = D.tube[D.tube.length - 1];
+function pipe(parent, pts, id, w = 14) { const d = pd(pts);
+  el("path", { d, stroke: OUT, "stroke-width": w + 8, fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, parent);
+  el("path", { d, stroke: "#dfe8ee", "stroke-width": w, fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, parent);
+  el("path", { id, d, stroke: "#ccc", "stroke-width": w * .55, fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, parent);
+  el("path", { id: id + "F", d, stroke: "#fff", "stroke-opacity": .9, "stroke-width": w * .3, fill: "none", "stroke-dasharray": "2 14", "stroke-linecap": "round", "stroke-linejoin": "round" }, parent); }
+const back = $("back"), front = $("front");
+pipe(back, [t1, [835, t1[1]], [835, 372], [895, 372]], "pOut");
+if (P.gic > 0) pipe(back, [[905, 254], [905, 118], [560, 118], [560, 160]], "pRet", 12);
+else $("tagSiph").style.display = "none";
+if (P.rec === "drain") {
+  pipe(back, [[78, 478], [78, t0[1]], [t0[0] + 6, t0[1]]], "pIn", 12);
+  const g = el("g", {}, front);
+  el("rect", { x: 30, y: 476, width: 150, height: 72, rx: 16, fill: "#fff", stroke: OUT, "stroke-width": 4 }, g);
+  el("text", { x: 105, y: 498, "text-anchor": "middle", class: "lab", style: "font-size:13px" }, g).textContent = "Drain preheater";
+  const z = []; for (let x = 46, k = 0; x <= 164; x += 10, k++) z.push([x, 527 + (k % 2 ? 8 : -8)]);
+  el("path", { d: pd(z), stroke: "#f2a46b", "stroke-width": 5, fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  el("path", { d: "M862 590 C640 600 300 596 182 528", stroke: "#7ec8ff", "stroke-width": 4, "stroke-dasharray": "2 9", "stroke-linecap": "round", fill: "none" }, back);
+} else pipe(back, [[22, t0[1]], [t0[0] + 6, t0[1]]], "pIn", 12);
+el("text", { x: P.rec === "drain" ? 92 : 20, y: t0[1] - (P.rec === "drain" ? 16 : 22), class: "lab", style: "font-size:13px;paint-order:stroke;stroke:#fff;stroke-width:5px" }, front).textContent = "Cold in";
+if (P.rec === "jacket") { const g = el("g", {}, front);
+  for (let i = 0; i < 6; i++) { const x = 130 + i * 14, d = `M${x} ${150 - insW - 2} Q${x + 16} 275 ${x + 4} ${400 + insW + 2}`;
+    el("path", { d, stroke: OUT, "stroke-width": 7, fill: "none", "stroke-linecap": "round" }, g);
+    el("path", { d, stroke: "#f2a46b", "stroke-width": 3.5, fill: "none", "stroke-linecap": "round" }, g); }
+  $("tagBoil").querySelector("text").textContent = "Boiler + coil"; }
+if (P.trim) $("trim").style.display = "";
+if (P.geo === "serp") $("face").setAttribute("transform", "translate(0,0)");
+
+// controller badge
+{ const g = el("g", {}, front), pid = P.ctrl === "pid";
+  el("path", { d: "M168 142 L168 168", stroke: OUT, "stroke-width": 5 }, g);
+  el("rect", { x: 98, y: 104, width: 150, height: 40, rx: 14, fill: "#fff", stroke: OUT, "stroke-width": 4 }, g);
+  const name = { th: "Thermostat", ps: "Pressurestat", pid: "PID" }[P.ctrl];
+  el("text", { x: 112, y: 130, class: "lab", style: "font-size:13.5px" }, g).textContent = name;
+  if (pid) { el("rect", { x: 152, y: 112, width: 64, height: 24, rx: 6, fill: "#4a2c2a" }, g);
+    el("text", { id: "pidTxt", x: 184, y: 130, "text-anchor": "middle", style: "font:700 14px Fredoka,monospace;fill:#ffd86b" }, g).textContent = "--.-"; }
+  el("circle", { id: "led", cx: 232, cy: 124, r: 8, fill: "#e8d9d2", stroke: OUT, "stroke-width": 3 }, g); }
+
+// gauge ticks
+{ const g = $("pticks"), ang = (b) => (-135 + b / 2.5 * 270) * Math.PI / 180;
+  const arc = (b0, b1, col) => { const a0 = ang(b0), a1 = ang(b1), r = 38;
+    el("path", { d: `M${1085 + r * Math.sin(a0)} ${118 - r * Math.cos(a0)} A${r} ${r} 0 0 1 ${1085 + r * Math.sin(a1)} ${118 - r * Math.cos(a1)}`, stroke: col, "stroke-width": 7, fill: "none", "stroke-linecap": "round" }, g); };
+  arc(0.9, 1.4, "#7fe0c8"); arc(2.0, 2.5, "#ff9fb8");
+  for (let b = 0; b <= 2.5001; b += 0.5) { const a = ang(b);
+    el("line", { x1: 1085 + 30 * Math.sin(a), y1: 118 - 30 * Math.cos(a), x2: 1085 + 40 * Math.sin(a), y2: 118 - 40 * Math.cos(a), stroke: OUT, "stroke-width": 3, "stroke-linecap": "round" }, g); } }
+{ const g = $("gticks"); for (let k = 0; k <= 4; k++) { const a = (-135 + k * 67.5) * Math.PI / 180;
+  el("line", { x1: 955 + 12 * Math.sin(a), y1: 206 - 12 * Math.cos(a), x2: 955 + 16 * Math.sin(a), y2: 206 - 16 * Math.cos(a), stroke: OUT, "stroke-width": 2.5, "stroke-linecap": "round" }, g); } }
+
+// plume
+{ const g = $("plume");
+  for (let i = 0; i < 8; i++) { const c = el("circle", { cx: 800, cy: 470, r: 10 + (i % 3) * 4, fill: "#fff", stroke: OUT, "stroke-width": 3, class: "puff" }, g);
+    c.style.setProperty("--dl", (-i * .21) + "s"); c.style.setProperty("--dx", ((i % 4) - 1.5) * 16 + "px"); } }
+
+// ---------- dynamic ----------
+let thermal = true;
+function sample(t) {
+  const f = clamp(t / DT, 0, N - 1), i = Math.floor(f), j = Math.min(N - 1, i + 1), a = f - i;
+  const L = (k) => D[k][i] + (D[k][j] - D[k][i]) * a, bi = D.brew[i], bj = D.brew[j];
+  return { Tb: L("Tb"), Tg: L("Tg"), hx: L("hx"), Qh: a < .5 ? D.Qh[i] : D.Qh[j], Qt: L("Qt"),
+           brew: bi >= 0 && bj >= 0 ? bi + (bj - bi) * a : (bi >= 0 ? bi : bj),
+           seg: D.seg[i].map((v, k) => v + (D.seg[j][k] - v) * a) };
+}
+const shotAt = (t) => D.at.findIndex(a => t >= a && t < a + D.shot);
+const steamAt = (t) => P.steam && D.at.some(a => t >= a + D.shot + 10 && t < a + D.shot + 50);
+const psat = (T) => Math.exp(16.3872 - 3885.7 / (T + 230.17));
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const show = (id, v) => { $(id).style.display = v ? "" : "none"; };
+
+let flowPhase = 0, lastBadge = "", lastMood = "";
+function draw(t, dtReal) {
+  const s = sample(t), k = shotAt(t), shot = k >= 0, steam = steamAt(t), heat = clamp(s.Qh / P.P, 0, 1);
+  const cb = tc(s.Tb);
+  if (thermal) { $("w0").setAttribute("stop-color", css(mix(cb, [255,255,255], .3))); $("w1").setAttribute("stop-color", css(mix(cb, [74,44,42], .12)));
+    $("steamTint").setAttribute("fill", css(mix(cb, [255,255,255], .7))); $("steamTint").setAttribute("opacity", .6); }
+  else { $("w0").setAttribute("stop-color", "#b9ecff"); $("w1").setAttribute("stop-color", "#6fc3f0"); $("steamTint").setAttribute("opacity", 0); }
+  const boil = clamp((s.Tb - 98) / 18, 0, 1);
+  $("bubbles").setAttribute("opacity", (boil * (.4 + .6 * heat)).toFixed(2));
+  $("heatOn").setAttribute("opacity", heat.toFixed(2)); $("sparks").setAttribute("opacity", heat > 0 ? 1 : 0);
+  s.seg.forEach((T, i) => $("sg" + i).setAttribute("stroke", thermal ? tcol(T) : METAL));
+  D.fins.forEach((f, i) => $("fn" + i).setAttribute("stroke", thermal ? OUT : OUT));
+  const loop = P.gic > 0 && s.seg[s.seg.length - 1] > s.Tg + .2, speed = shot ? 80 : (loop ? 16 : 0);
+  flowPhase += speed * dtReal;
+  for (const id of ["tubeFlow", "pOutF", "pRetF", "pInF"]) { const e = $(id); if (!e) continue;
+    const on = id === "pRetF" ? loop || shot : id === "pInF" ? shot : speed > 0;
+    e.style.strokeDashoffset = -flowPhase; e.setAttribute("stroke-opacity", on ? .9 : 0); }
+  const Tin = shot ? (P.rec === "drain" ? 33 : P.rec === "jacket" ? 28 : 20) : 20;
+  const core = (id, T) => { const e = $(id); if (e) e.setAttribute("stroke", thermal ? tcol(T) : "#cfe0ea"); };
+  core("pOut", s.hx); core("pRet", s.Tg); core("pIn", Tin);
+  $("gtint").setAttribute("fill", tcol(s.Tg)); $("gtint").setAttribute("opacity", thermal ? .55 : 0);
+  const ga = (-135 + clamp((s.Tg - 20) / 110, 0, 1) * 270) * Math.PI / 180;
+  $("gneedle").setAttribute("x2", 955 + 14 * Math.sin(ga)); $("gneedle").setAttribute("y2", 206 - 14 * Math.cos(ga));
+  if (P.trim) $("trimGlow").setAttribute("opacity", clamp(s.Qt / P.pt, 0, 1).toFixed(2));
+  const bar = Math.max(0, (psat(s.Tb) - 101.325) / 100);
+  $("pneedle").setAttribute("transform", `rotate(${-135 + clamp(bar / 2.5, 0, 1.04) * 270} 1085 118)`);
+  $("pread").textContent = bar.toFixed(2) + " bar";
+  $("led").setAttribute("fill", heat > 0 ? "#ff7a45" : "#e8d9d2"); $("led").setAttribute("filter", heat > 0 ? "url(#glow)" : "");
+  const pt = $("pidTxt"); if (pt) pt.textContent = s.Tb.toFixed(1);
+  // boiler mood
+  const mood = s.Tb < 60 ? "sleepy" : shot ? "shot" : steam ? "steam" : t < D.ready ? "warm" : "happy";
+  if (mood !== lastMood) { lastMood = mood;
+    show("eOpen", mood === "warm" || mood === "happy"); show("eClosed", mood === "sleepy"); show("eHappy", mood === "shot"); show("eSquint", mood === "steam");
+    show("mSmile", mood === "happy"); show("mBig", mood === "shot"); show("mO", mood === "warm"); show("mFlat", mood === "sleepy"); show("mWavy", mood === "steam");
+    show("zzz", mood === "sleepy"); show("sweat", mood === "steam"); }
+  // coffee + cup
+  let fill = 0; for (let j = 0; j < D.at.length; j++) if (t >= D.at[j]) fill = Math.min(1, (t - D.at[j]) / D.shot);
+  $("coffee").setAttribute("y", 556 - fill * 46);
+  $("cupMouth").setAttribute("d", fill > .4 ? "M947 542 q8 9 16 0" : "M950 545 h10");
+  $("cupSteam").setAttribute("opacity", fill > .3 ? 1 : 0);
+  $("streams").setAttribute("opacity", shot ? 1 : 0);
+  ["sm1d", "sm2d"].forEach(id => $(id).style.strokeDashoffset = -flowPhase * 1.4);
+  $("plume").setAttribute("opacity", steam ? 1 : 0);
+  // shot feedback
+  let b = ""; if (shot && t - D.at[k] > 2) b = s.brew > 95 ? "hot" : s.brew < 92 ? "cool" : "perfect";
+  if (b !== lastBadge) { lastBadge = b; const g = $("badge");
+    g.setAttribute("opacity", b ? 1 : 0);
+    if (b) { $("badgeStar").setAttribute("fill", { perfect: "#ffd86b", hot: "#ff8a8a", cool: "#9fd8ff" }[b]);
+      $("badgeTxt").textContent = { perfect: "Perfect!", hot: "Too hot!", cool: "Too cool!" }[b];
+      const inner = $("badgeInner"); inner.classList.remove("pop"); void inner.getBoundingClientRect(); inner.classList.add("pop"); } }
+  // HUD
+  $("clock").textContent = fmt(t);
+  const ph = $("phase");
+  const PH = shot ? [`☕ Shot ${k + 1} · ${Math.floor(t - D.at[k])} s`, "#bfe9ff"] : steam ? ["☁️ Steaming milk", "#fff"]
+           : s.Tb < 60 ? ["😴 Waking up", "#ffd1dc"] : t < D.ready ? ["🔥 Warming up", "#ffe1a8"] : ["✨ Ready!", "#c9f2e4"];
+  ph.textContent = PH[0]; ph.style.background = PH[1];
+  const R = (v, c, T, txt) => { $(v).textContent = txt; $(c).style.setProperty("--c", T === null ? "#e8d9d2" : tcol(T)); };
+  R("rB", "cB", s.Tb, s.Tb.toFixed(1) + "°"); $("rBar").textContent = bar.toFixed(2) + " bar";
+  R("rX", "cX", s.hx, s.hx.toFixed(1) + "°"); R("rG", "cG", s.Tg, s.Tg.toFixed(1) + "°");
+  R("rW", "cW", shot ? s.brew : null, shot ? s.brew.toFixed(1) + "°" : "–");
+  $("rH").textContent = s.Qh > 0 ? Math.round(s.Qh) + " W" : "off"; $("cH").style.setProperty("--c", s.Qh > 0 ? "#ff7a45" : "#e8d9d2");
+  drawCursor(t);
+}
+
+// ---------- timeline ----------
+const spark = $("spark"), cur = $("cur"), track = $("track");
+function sizeCanvas(c) { const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  c.width = Math.max(1, r.width * d); c.height = Math.max(1, r.height * d); const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); return [g, r.width, r.height]; }
+function drawSpark() {
+  const [g, W, H] = sizeCanvas(spark); g.clearRect(0, 0, W, H);
+  const X = (t) => t / D.tend * W, Y = (T) => H - 6 - (T - 15) / 120 * (H - 12);
+  D.at.forEach(a => { g.fillStyle = "rgba(126,200,255,.35)"; g.fillRect(X(a), 0, Math.max(3, X(D.shot)), H);
+    if (P.steam) { g.fillStyle = "rgba(255,209,220,.45)"; g.fillRect(X(a + D.shot + 10), 0, X(40), H); } });
+  g.fillStyle = "rgba(255,122,69,.45)"; for (let i = 0; i < N; i++) if (D.Qh[i] > 0) g.fillRect(X(D.t[i]), H - 5, Math.max(1, W / N + .5), 5);
+  if (D.ready < D.tend) { g.strokeStyle = "#3fae8c"; g.lineWidth = 2; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(D.ready), 0); g.lineTo(X(D.ready), H); g.stroke(); g.setLineDash([]); }
+  const line = (key, col) => { g.strokeStyle = col; g.lineWidth = 2.6; g.lineJoin = "round"; g.beginPath(); for (let i = 0; i < N; i++) { const x = X(D.t[i]), y = Y(D[key][i]); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); };
+  line("Tb", "#ff5e6c"); line("Tg", "#f2a46b");
+}
+function drawCursor(t) {
+  const [g, W, H] = cur._ctx || (cur._ctx = sizeCanvas(cur)); g.clearRect(0, 0, W, H);
+  const x = t / D.tend * W; g.fillStyle = "rgba(255,122,162,.10)"; g.fillRect(0, 0, x, H);
+  g.strokeStyle = OUT; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+  g.fillStyle = "#ff7aa2"; g.strokeStyle = OUT; g.lineWidth = 2.5; g.beginPath(); g.arc(x, H / 2, 8, 0, Math.PI * 2); g.fill(); g.stroke();
+}
+
+// ---------- playback ----------
+let T = clamp(D.start, 0, D.tend), playing = false, last = 0;
+new ResizeObserver(() => { cur._ctx = null; drawSpark(); draw(T, 0); }).observe(track);
+const playBtn = $("play");
+function setPlaying(v) { playing = v; playBtn.textContent = v ? "❚❚" : "▶"; playBtn.setAttribute("aria-label", v ? "Pause" : "Play"); last = 0; if (v) requestAnimationFrame(tick); }
+function tick(now) { if (!playing) return;
+  const dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now;
+  let rate = +$("speed").value; if ($("slow").checked && (shotAt(T) >= 0 || steamAt(T))) rate = Math.min(rate, 6);
+  T += rate * dt; if (T >= D.tend) { T = D.tend; draw(T, dt); setPlaying(false); return; }
+  draw(T, dt); requestAnimationFrame(tick); }
+let idleLast = 0;
+function idle(now) { if (!playing) { const dt = idleLast ? Math.min(.1, (now - idleLast) / 1000) : 0; draw(T, dt); } idleLast = now; requestAnimationFrame(idle); }
+playBtn.onclick = () => { if (T >= D.tend - 1) T = 0; setPlaying(!playing); };
+document.addEventListener("keydown", (e) => { if (e.code === "Space") { e.preventDefault(); playBtn.click(); } });
+let dragging = false;
+const seek = (e) => { const r = track.getBoundingClientRect(); T = clamp((e.clientX - r.left) / r.width, 0, 1) * D.tend; };
+track.addEventListener("pointerdown", (e) => { dragging = true; track.setPointerCapture(e.pointerId); seek(e); });
+track.addEventListener("pointermove", (e) => { if (dragging) seek(e); });
+track.addEventListener("pointerup", () => { dragging = false; });
+$("mT").onclick = () => { thermal = true; $("mT").classList.add("on"); $("mN").classList.remove("on"); $("legLab").textContent = "Colours show temperature"; };
+$("mN").onclick = () => { thermal = false; $("mN").classList.add("on"); $("mT").classList.remove("on"); $("legLab").textContent = "Natural colours"; };
+const jumps = [["Warm-up", Math.min(D.ready, 44 * 60) * .5], ["Ready", Math.min(D.ready, D.tend)]];
+D.at.forEach((a, i) => jumps.push([`Shot ${i + 1}`, a + 4]));
+if (P.steam) jumps.push(["Steam", D.at[0] + D.shot + 20]);
+jumps.push(["End", D.tend]);
+jumps.forEach(([lab, tt]) => { const b = document.createElement("button"); b.className = "btn3d"; b.textContent = lab; b.onclick = () => { T = tt; }; $("jumps").appendChild(b); });
+drawSpark(); draw(T, 0); requestAnimationFrame(idle);
+}
+</script>
+</body>
+</html>
