@@ -20,7 +20,8 @@ The app opens at http://localhost:8501.
 ## Files
 | File | What it does |
 |---|---|
-| `app.py` | The Streamlit interface: sidebar design controls, goal cards, charts, comparison, sweep, report |
+| `app.py` | The Streamlit interface: main menu, game screen (starter machines, goals, hints, charts, comparison, sweep, report) and design guide screen |
+| `menu_scene.py` | The main-menu artwork: the outside of the new café |
 | `design_guide.py` | Explanations of every setting and the live "What would change?" table |
 | `hx_model.py` | The physics model: presets, transient simulation, goal checks, report text, geometry sweep (no Streamlit dependency) |
 | `machine_view.py` | Turns a simulation result into data for the animated cutaway and embeds it |

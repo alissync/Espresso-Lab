@@ -15,6 +15,7 @@ import streamlit as st
 import hx_model as hx
 import design_guide as guide
 import machine_view
+import menu_scene
 
 st.set_page_config(page_title="Espresso Lab", page_icon="☕", layout="wide")
 
@@ -62,6 +63,23 @@ div[data-testid="stTabs"] button p {{font-size:1.02rem; font-weight:600}}
 div[data-testid="stPlotlyChart"] {{background:#fff; border:3px solid {LINE}; border-radius:18px;
         box-shadow:0 5px 0 {LINE}; padding:6px; overflow:hidden}}
 div[data-testid="stDataFrame"] {{border:3px solid {LINE}; border-radius:14px; box-shadow:0 5px 0 {LINE}; overflow:hidden}}
+.st-key-menu_btns button {{min-height:66px}}
+.st-key-menu_btns button p {{font-size:1.35rem !important; font-weight:700 !important}}
+.st-key-btn_play button p {{font-size:1.6rem !important}}
+.st-key-btn_play button {{background:{PINK} !important; color:#fff !important}}
+.st-key-btn_guide button {{background:{SUN} !important}}
+.st-key-btn_help button {{background:#bfe9ff !important}}
+.hint {{background:#fffbe8; border:3px solid {LINE}; border-radius:18px; box-shadow:0 4px 0 {LINE}; padding:10px 16px; margin:10px 0 4px}}
+.win {{background:#c9f2e4; border:3px solid {LINE}; border-radius:18px; box-shadow:0 4px 0 {LINE}; padding:12px 18px; font-size:1.15rem; font-weight:600; margin:10px 0}}
+.step {{font-weight:700; font-size:1.25rem; margin:1.3rem 0 .4rem; display:flex; align-items:center; gap:10px}}
+.step .n {{display:inline-grid; place-items:center; width:34px; height:34px; border-radius:50%; background:{PINK}; color:#fff;
+        border:3px solid {LINE}; box-shadow:0 3px 0 {LINE}; font-size:1.05rem}}
+.starter {{background:#fff; border:3px solid {LINE}; border-radius:18px; box-shadow:0 5px 0 {LINE}; padding:12px 14px; min-height:142px}}
+.starter.on {{background:#fff0f5; border-color:{PINK}; box-shadow:0 5px 0 {PINK}}}
+.starter .e {{font-size:1.9rem; line-height:1}} .starter .nm {{font-weight:700; font-size:1.1rem; margin:4px 0 2px}}
+.starter .d {{color:{MUTE}; font-size:.88rem; line-height:1.3}}
+.st-key-howto_box {{background:#fff; border:3px solid {LINE}; border-radius:20px; box-shadow:0 5px 0 {LINE}; padding:14px 20px; margin-top:14px}}
+.st-key-howto_box ol {{padding-left:1.6rem}} .st-key-howto_box li {{margin:.3rem 0}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -158,52 +176,172 @@ def sim(p: dict) -> hx.Result:
     return _sim(tuple(sorted(p.items())))
 
 
+
+# ----------------------------------------------------------------------------
+# Screens: menu -> game <-> design guide
+# ----------------------------------------------------------------------------
+if "screen" not in st.session_state:
+    st.session_state.screen = "menu"
+# Streamlit forgets a widget's value when the widget is not drawn; re-saving the
+# values each run keeps the design while the menu or guide screen is showing.
+for _pid in PARAM_IDS:
+    st.session_state[_key(_pid)] = st.session_state[_key(_pid)]
+
+
+def goto(screen):
+    st.session_state.screen = screen
+
+
+HOW_TO_PLAY = """
+1. **🏪 Pick a starter machine.** Four ready-made designs to begin from.
+2. **🛠️ Tweak it in the sidebar.** Change the tube, boiler, insulation and controls. Hover the ⓘ next to any setting for a tip.
+3. **▶ Watch it run.** Press Play under the machine to watch a morning at the café: warm-up, four shots and milk steaming.
+4. **⭐ Earn all 4 stars.** Heats quick, low heat loss, holds temperature and cheap. Stuck? Follow the 💡 hint or open the Design guide.
+"""
+
+STARTERS = {
+    "classic": ("☕", "Classic", "The traditional café workhorse: bare brass boiler and a pressurestat. Hot shots, but slow and leaky."),
+    "insulated": ("🧣", "Insulated", "Wrapped in aerogel with a PID controller. Saves lots of energy, but the shots run hot."),
+    "hybrid": ("⚡", "Hybrid", "Small insulated boiler plus a trim stage at the group that steers every shot. The expert design."),
+    "budget": ("🪙", "Budget", "Stainless parts, thin wool and a simple thermostat. Cheap to build, hard to tame."),
+}
+
+if st.session_state.screen == "menu":
+    st.iframe(menu_scene.scene_html(), height="content")
+    st.write("")
+    with st.container(key="menu_btns"):
+        c = st.columns([0.6, 1.4, 1.2, 1.2, 0.6])
+        with c[1]:
+            st.button("▶  Play", key="btn_play", width="stretch", on_click=goto, args=("game",))
+        with c[2]:
+            st.button("📖  Design guide", key="btn_guide", width="stretch", on_click=goto, args=("guide",))
+        with c[3]:
+            st.button("❓  How to play", key="btn_help", width="stretch",
+                      on_click=lambda: st.session_state.update(show_help=not st.session_state.get("show_help", False)))
+    if st.session_state.get("show_help"):
+        with st.container(key="howto_box"):
+            st.markdown("**How to play**")
+            st.markdown(HOW_TO_PLAY)
+    st.stop()
+
+SECTIONS = []
+for _s in SPEC:
+    if _s["kind"] == "sec":
+        SECTIONS.append((_s["label"], []))
+    else:
+        SECTIONS[-1][1].append(_s)
+SEC_ICONS = {"Heat-exchanger tube": "🌀", "Steam boiler": "🔥", "Group and control": "🎛️", "Heat recovery": "♻️", "How it is used": "☕"}
+
 with st.sidebar:
-    st.markdown("### 🛠️ Design your machine")
-    st.caption("Every change re-runs the 45-minute simulation.")
+    st.markdown("### 🛠️ Build your machine")
+    _start = STARTERS.get(st.session_state.design_name)
+    st.caption(f"Based on: **{_start[1] if _start else 'your own design'}**. Hover ⓘ on any setting for a tip.")
     p_now = current_params()
-    for s in SPEC:
-        if s["kind"] == "sec":
-            st.markdown(f"<div class='sec'>{s['label']}</div>", unsafe_allow_html=True)
-            continue
-        off = s["show"] is not None and not s["show"](p_now)
-        k = _key(s["id"])
-        if s["kind"] == "dd":
-            names = dict(zip(s["data"], s["items"]))
-            st.selectbox(s["label"], s["data"], key=k, format_func=names.get, disabled=off, on_change=mark_custom, help=guide.TIPS.get(s["id"]))
-        elif s["kind"] == "chk":
-            st.checkbox(s["label"], key=k, disabled=off, on_change=mark_custom, help=guide.TIPS.get(s["id"]))
-        else:
-            unit = f" ({s['unit']})" if s["unit"] else ""
-            st.slider(s["label"] + unit, float(s["lo"]), float(s["hi"]), step=float(s["step"]), key=k,
-                      format=s["fmt"], disabled=off, on_change=mark_custom, help=guide.TIPS.get(s["id"]))
+    for i, (label, items) in enumerate(SECTIONS):
+        with st.expander(f"{SEC_ICONS[label]}  {label}", expanded=i < 2):
+            for s in items:
+                off = s["show"] is not None and not s["show"](p_now)
+                k = _key(s["id"])
+                tip = guide.TIPS.get(s["id"])
+                if s["kind"] == "dd":
+                    names = dict(zip(s["data"], s["items"]))
+                    st.selectbox(s["label"], s["data"], key=k, format_func=names.get, disabled=off, on_change=mark_custom, help=tip)
+                elif s["kind"] == "chk":
+                    st.checkbox(s["label"], key=k, disabled=off, on_change=mark_custom, help=tip)
+                else:
+                    unit = f" ({s['unit']})" if s["unit"] else ""
+                    st.slider(s["label"] + unit, float(s["lo"]), float(s["hi"]), step=float(s["step"]), key=k,
+                              format=s["fmt"], disabled=off, on_change=mark_custom, help=tip)
 
 p = current_params()
 R = sim(p)
 base: hx.Result | None = st.session_state.baseline
 design_label = hx.PRESET_LABELS.get(st.session_state.design_name, "Custom design")
 
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _what_if(items):
+    return guide.what_if(dict(items), sim)
+
+
+if st.session_state.screen == "guide":
+    nav = st.columns([1.3, 1, 4])
+    nav[0].button("← Back to game", type="primary", width="stretch", on_click=goto, args=("game",))
+    nav[1].button("🏠 Menu", width="stretch", on_click=goto, args=("menu",))
+    st.markdown("""<div class="hero"><h1>📖 Design guide</h1>
+<p>Everything you need to know about building the perfect espresso machine: what every part does, how to hit each
+goal, and a live table that tries out changes on the machine you're building right now. You can keep changing your
+design in the sidebar while you read.</p></div>""", unsafe_allow_html=True)
+    st.markdown("#### What would change?")
+    st.markdown("Each row changes **one setting** of your current design and re-runs the simulation. "
+                "Numbers are the change from your design (shot 1 start shows the new value). "
+                "Green = better for a goal, pink = worse. The **Goals** column shows how many more or fewer goals it would meet.")
+
+    with st.spinner("Trying every change…"):
+        wi, wbase = _what_if(tuple(sorted(p.items())))
+    f1, f2 = st.columns([1, 1])
+    area = f1.selectbox("Area", ["All"] + list(dict.fromkeys(wi["Area"])), key="wi_area")
+    only = f2.checkbox("Only changes that gain a goal", key="wi_only")
+    view = wi if area == "All" else wi[wi["Area"] == area]
+    if only:
+        view = view[view["Goals"] > 0]
+    if view.empty:
+        st.info("No single change gains a goal from here. Try combining changes, or turn on brew trim.")
+    else:
+        st.dataframe(guide.style_what_if(view.reset_index(drop=True), wbase), width="stretch", hide_index=True,
+                     height=min(38 * (len(view) + 1) + 4, 640))
+    st.caption(f"Your design now: warm-up {wbase['Warm-up (min)']:.1f} min · idle {wbase['Idle (W)']:.0f} W · "
+               f"shot 1 starts {wbase['Shot 1 start (°C)']:.1f} °C · swing {wbase['Swing (K)']:.1f} K · "
+               f"shot-to-shot {wbase['Shot-to-shot (K)']:.1f} K · ${wbase['Parts ($)']:.0f} · {wbase['Goals']} of 4 goals")
+
+    st.markdown("#### How to hit each goal")
+    st.markdown(guide.RECIPES)
+    st.markdown("#### What every setting does")
+    for sec, items in guide.GUIDE:
+        st.markdown(f"<div class='sec'>{sec}</div>", unsafe_allow_html=True)
+        for name, what, effect in items:
+            with st.expander(name):
+                st.markdown(f"**What it is.** {what}\n\n**Effect on the results.** {effect}")
+
+    st.write("")
+    st.button("← Back to game", key="back2", type="primary", on_click=goto, args=("game",))
+    st.stop()
+
 # ----------------------------------------------------------------------------
 # Header
 # ----------------------------------------------------------------------------
+nav = st.columns([1, 1.3, 4])
+nav[0].button("🏠 Menu", width="stretch", on_click=goto, args=("menu",))
+nav[1].button("📖 Design guide", width="stretch", on_click=goto, args=("guide",))
 st.markdown("""<div class="hero"><h1>☕ Espresso Lab</h1>
-<p>Design a heat-exchanger espresso machine and watch it work through one morning. It's switched on cold
-at 20 °C and left to heat up for 30 minutes, just like a real café machine. Then it makes four espresso shots
-a couple of minutes apart, steaming milk after each one, and keeps running until the 45-minute mark.
-Pick a preset or change the design in the sidebar.</p></div>""", unsafe_allow_html=True)
+<p>Build a machine that warms up fast, wastes little energy, pulls every shot at the perfect temperature and stays
+on budget. Earn all four stars and the café can open its doors!</p></div>""", unsafe_allow_html=True)
+with st.expander("❓ How to play", expanded=not st.session_state.get("seen_help", False)):
+    st.markdown(HOW_TO_PLAY)
+    st.caption("The simulation acts out one morning: the machine is switched on cold, heats for 30 minutes, "
+               "then makes four shots a couple of minutes apart and runs to 45 minutes.")
+st.session_state.seen_help = True
 
-cols = st.columns([1, 1, 1, 1, 0.85, 0.85])
-for c, name in zip(cols[:4], hx.PRESET_NAMES):
-    c.button(hx.PRESET_LABELS[name], on_click=load_preset, args=(name,), width="stretch",
-             type="primary" if st.session_state.design_name == name else "secondary")
-cols[4].button("📌 Pin baseline", width="stretch", help="Store this design; the goal cards then show its values for comparison.",
-               on_click=lambda: st.session_state.update(baseline=sim(current_params())))
-cols[5].button("Clear baseline", width="stretch", disabled=base is None,
-               on_click=lambda: st.session_state.update(baseline=None))
+
+def step(n, text):
+    st.markdown(f'<div class="step"><span class="n">{n}</span>{text}</div>', unsafe_allow_html=True)
+
+
+step(1, "Pick a starter machine")
+for c, name in zip(st.columns(4), hx.PRESET_NAMES):
+    e, nm, d = STARTERS[name]
+    on = st.session_state.design_name == name
+    c.markdown(f'<div class="starter{" on" if on else ""}"><div class="e">{e}</div><div class="nm">{nm}</div>'
+               f'<div class="d">{d}</div></div>', unsafe_allow_html=True)
+    c.button("✓ Building this" if on else "Start from this", key=f"start_{name}", on_click=load_preset, args=(name,),
+             width="stretch", type="primary" if on else "secondary")
+if st.session_state.design_name == "custom":
+    st.caption("✏️ You've changed the design, so it's now your own custom machine. Pick a starter again to reset.")
 
 # ----------------------------------------------------------------------------
 # Goal cards
 # ----------------------------------------------------------------------------
+step(2, "Check your goals")
 G = hx.goals(R)
 B = hx.goals(base) if base is not None else None
 ICONS = ["⏱️", "🔋", "🎯", "💰"]
@@ -216,13 +354,62 @@ for i, (c, g) in enumerate(zip(st.columns(4), G)):
       <div class="v">{g['value']}</div><div class="s">{g['sub']}</div>{was}</div>""", unsafe_allow_html=True)
 n_ok = sum(g["ok"] for g in G)
 msg_r = ["Back to the drawing board!", "A good start!", "Getting there!", "So close!", "Perfect machine!"][n_ok]
-st.markdown(f"""<div class="rating">Machine rating <span class="stars"><span class="on">{"★" * n_ok}</span><span class="off">{"★" * (4 - n_ok)}</span></span>
-  <span>{n_ok} of 4 goals · {msg_r}</span></div>""", unsafe_allow_html=True)
+st.write("")
+rc = st.columns([2.4, 1, 1], vertical_alignment="center")
+with rc[0]:
+    st.markdown(f"""<div class="rating">Machine rating <span class="stars"><span class="on">{"★" * n_ok}</span><span class="off">{"★" * (4 - n_ok)}</span></span>
+      <span>{n_ok} of 4 goals · {msg_r}</span></div>""", unsafe_allow_html=True)
+rc[1].button("📌 Pin as baseline", width="stretch", help="Remember this design so the goal cards show how your changes compare.",
+             on_click=lambda: st.session_state.update(baseline=sim(current_params())))
+rc[2].button("Clear baseline", width="stretch", disabled=base is None, on_click=lambda: st.session_state.update(baseline=None))
+
+
+def next_move(wi: pd.DataFrame, wbase: dict, G: list) -> str | None:
+    """Suggest the single change that helps most."""
+    if all(g["ok"] for g in G):
+        return None
+    gain = wi[wi["Goals"] > 0]
+    if not gain.empty:
+        best = gain.sort_values(["Goals", "Parts ($)"], ascending=[False, True]).iloc[0]
+        n = int(best["Goals"])
+        return f"<b>Try: {best['Change']}.</b> That alone would meet {n} more goal{'s' if n > 1 else ''}."
+    safe = wi[wi["Goals"] >= 0].copy()
+    miss = next(i for i, g in enumerate(G) if not g["ok"])
+    if miss == 2:
+        def gap(start, swing, spread):  # how far from passing "holds temperature"
+            return ((abs(start - 93.5) - 2.5).clip(lower=0) + (swing - 3).clip(lower=0) + (spread - 1.5).clip(lower=0))
+        one = pd.Series([1.0])
+        g0 = float(gap(one * wbase["Shot 1 start (°C)"], one * wbase["Swing (K)"], one * wbase["Shot-to-shot (K)"]).iloc[0])
+        safe["gain"] = g0 - gap(safe["Shot 1 start (°C)"], wbase["Swing (K)"] + safe["Swing (K)"],
+                                wbase["Shot-to-shot (K)"] + safe["Shot-to-shot (K)"])
+        unit = "closer to a steady 93.5 °C shot"
+    else:
+        col = {0: "Warm-up (min)", 1: "Idle (W)", 3: "Parts ($)"}[miss]
+        safe["gain"] = -safe[col]
+        unit = {0: "faster warm-up", 1: "less heat lost", 3: "cheaper"}[miss]
+    if safe.empty or safe["gain"].max() <= 0.05:
+        return "No single change helps from here. Try combining changes, or open the <b>📖 Design guide</b> for ideas."
+    best = safe.sort_values("gain", ascending=False).iloc[0]
+    return f"<b>Closest step for \"{SHORT[miss]}\": {best['Change']}</b> ({unit}). Keep going!"
+
+
+wi, wbase = _what_if(tuple(sorted(p.items())))
+tip = next_move(wi, wbase, G)
+if tip:
+    st.markdown(f'<div class="hint">💡 <b>Next best move</b> · {tip}</div>', unsafe_allow_html=True)
+else:
+    st.markdown('<div class="win">🎉 The café can open! Your machine meets all four goals. Try making it even cheaper or more efficient.</div>',
+                unsafe_allow_html=True)
+    key_now = tuple(sorted(p.items()))
+    if st.session_state.get("celebrated") != key_now:
+        st.balloons()
+        st.session_state.celebrated = key_now
 
 for msg in hx.notes(R):
     st.warning(msg, icon="⚠️")
 
-st.write("")
+step(3, "Watch it run")
+st.caption("Press ▶ to play the morning, drag along the timeline, or jump straight to a shot with the buttons underneath.")
 machine_view.render(R)
 
 # ----------------------------------------------------------------------------
@@ -297,7 +484,8 @@ def fig_power(R):
     return f
 
 
-tab_s, tab_g, tab_c, tab_w, tab_r, tab_m = st.tabs(["📈 Session", "🧠 Design guide", "⚖️ Compare designs", "🧭 Geometry sweep", "📄 Report & parts", "🔬 How the model works"])
+step(4, "Dig into the results")
+tab_s, tab_c, tab_w, tab_r, tab_m = st.tabs(["📈 Charts", "⚖️ Compare designs", "🧭 Geometry sweep", "📄 Report & parts", "🔬 The science"])
 
 with tab_s:
     a, b = st.columns([1.35, 1])
@@ -309,42 +497,6 @@ with tab_s:
     df = pd.DataFrame([{"Shot": k + 1, f"Start ({DEG})": s.start, f"Mean ({DEG})": s.mean, "Swing (K)": s.swing}
                        for k, s in enumerate(R.shots)]).set_index("Shot")
     st.dataframe(df.style.format("{:.1f}"), width="stretch")
-
-with tab_g:
-    st.markdown("#### What would change?")
-    st.markdown("Each row changes **one setting** of your current design and re-runs the simulation. "
-                "Numbers are the change from your design (shot 1 start shows the new value). "
-                "Green = better for a goal, pink = worse. The **Goals** column shows how many more or fewer goals it would meet.")
-
-    @st.cache_data(show_spinner=False, max_entries=64)
-    def _what_if(items):
-        return guide.what_if(dict(items), sim)
-
-    with st.spinner("Trying every change…"):
-        wi, wbase = _what_if(tuple(sorted(p.items())))
-    f1, f2 = st.columns([1, 1])
-    area = f1.selectbox("Area", ["All"] + list(dict.fromkeys(wi["Area"])), key="wi_area")
-    only = f2.checkbox("Only changes that gain a goal", key="wi_only")
-    view = wi if area == "All" else wi[wi["Area"] == area]
-    if only:
-        view = view[view["Goals"] > 0]
-    if view.empty:
-        st.info("No single change gains a goal from here. Try combining changes, or turn on brew trim.")
-    else:
-        st.dataframe(guide.style_what_if(view.reset_index(drop=True), wbase), width="stretch", hide_index=True,
-                     height=min(38 * (len(view) + 1) + 4, 640))
-    st.caption(f"Your design now: warm-up {wbase['Warm-up (min)']:.1f} min · idle {wbase['Idle (W)']:.0f} W · "
-               f"shot 1 starts {wbase['Shot 1 start (°C)']:.1f} °C · swing {wbase['Swing (K)']:.1f} K · "
-               f"shot-to-shot {wbase['Shot-to-shot (K)']:.1f} K · ${wbase['Parts ($)']:.0f} · {wbase['Goals']} of 4 goals")
-
-    st.markdown("#### How to hit each goal")
-    st.markdown(guide.RECIPES)
-    st.markdown("#### What every setting does")
-    for sec, items in guide.GUIDE:
-        st.markdown(f"<div class='sec'>{sec}</div>", unsafe_allow_html=True)
-        for name, what, effect in items:
-            with st.expander(name):
-                st.markdown(f"**What it is.** {what}\n\n**Effect on the results.** {effect}")
 
 with tab_c:
     designs = [(hx.PRESET_LABELS[n], sim(hx.presets(n))) for n in hx.PRESET_NAMES]
