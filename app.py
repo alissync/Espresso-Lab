@@ -13,6 +13,7 @@ import plotly.io as pio
 import streamlit as st
 
 import hx_model as hx
+import design_guide as guide
 import machine_view
 
 st.set_page_config(page_title="Espresso Lab", page_icon="☕", layout="wide")
@@ -169,13 +170,13 @@ with st.sidebar:
         k = _key(s["id"])
         if s["kind"] == "dd":
             names = dict(zip(s["data"], s["items"]))
-            st.selectbox(s["label"], s["data"], key=k, format_func=names.get, disabled=off, on_change=mark_custom, help=s["help"])
+            st.selectbox(s["label"], s["data"], key=k, format_func=names.get, disabled=off, on_change=mark_custom, help=guide.TIPS.get(s["id"]))
         elif s["kind"] == "chk":
-            st.checkbox(s["label"], key=k, disabled=off, on_change=mark_custom, help=s["help"])
+            st.checkbox(s["label"], key=k, disabled=off, on_change=mark_custom, help=guide.TIPS.get(s["id"]))
         else:
             unit = f" ({s['unit']})" if s["unit"] else ""
             st.slider(s["label"] + unit, float(s["lo"]), float(s["hi"]), step=float(s["step"]), key=k,
-                      format=s["fmt"], disabled=off, on_change=mark_custom, help=s["help"])
+                      format=s["fmt"], disabled=off, on_change=mark_custom, help=guide.TIPS.get(s["id"]))
 
 p = current_params()
 R = sim(p)
@@ -296,7 +297,7 @@ def fig_power(R):
     return f
 
 
-tab_s, tab_c, tab_w, tab_r, tab_m = st.tabs(["📈 Session", "⚖️ Compare designs", "🧭 Geometry sweep", "📄 Report & parts", "🔬 How the model works"])
+tab_s, tab_g, tab_c, tab_w, tab_r, tab_m = st.tabs(["📈 Session", "🧠 Design guide", "⚖️ Compare designs", "🧭 Geometry sweep", "📄 Report & parts", "🔬 How the model works"])
 
 with tab_s:
     a, b = st.columns([1.35, 1])
@@ -308,6 +309,42 @@ with tab_s:
     df = pd.DataFrame([{"Shot": k + 1, f"Start ({DEG})": s.start, f"Mean ({DEG})": s.mean, "Swing (K)": s.swing}
                        for k, s in enumerate(R.shots)]).set_index("Shot")
     st.dataframe(df.style.format("{:.1f}"), width="stretch")
+
+with tab_g:
+    st.markdown("#### What would change?")
+    st.markdown("Each row changes **one setting** of your current design and re-runs the simulation. "
+                "Numbers are the change from your design (shot 1 start shows the new value). "
+                "Green = better for a goal, pink = worse. The **Goals** column shows how many more or fewer goals it would meet.")
+
+    @st.cache_data(show_spinner=False, max_entries=64)
+    def _what_if(items):
+        return guide.what_if(dict(items), sim)
+
+    with st.spinner("Trying every change…"):
+        wi, wbase = _what_if(tuple(sorted(p.items())))
+    f1, f2 = st.columns([1, 1])
+    area = f1.selectbox("Area", ["All"] + list(dict.fromkeys(wi["Area"])), key="wi_area")
+    only = f2.checkbox("Only changes that gain a goal", key="wi_only")
+    view = wi if area == "All" else wi[wi["Area"] == area]
+    if only:
+        view = view[view["Goals"] > 0]
+    if view.empty:
+        st.info("No single change gains a goal from here. Try combining changes, or turn on brew trim.")
+    else:
+        st.dataframe(guide.style_what_if(view.reset_index(drop=True), wbase), width="stretch", hide_index=True,
+                     height=min(38 * (len(view) + 1) + 4, 640))
+    st.caption(f"Your design now: warm-up {wbase['Warm-up (min)']:.1f} min · idle {wbase['Idle (W)']:.0f} W · "
+               f"shot 1 starts {wbase['Shot 1 start (°C)']:.1f} °C · swing {wbase['Swing (K)']:.1f} K · "
+               f"shot-to-shot {wbase['Shot-to-shot (K)']:.1f} K · ${wbase['Parts ($)']:.0f} · {wbase['Goals']} of 4 goals")
+
+    st.markdown("#### How to hit each goal")
+    st.markdown(guide.RECIPES)
+    st.markdown("#### What every setting does")
+    for sec, items in guide.GUIDE:
+        st.markdown(f"<div class='sec'>{sec}</div>", unsafe_allow_html=True)
+        for name, what, effect in items:
+            with st.expander(name):
+                st.markdown(f"**What it is.** {what}\n\n**Effect on the results.** {effect}")
 
 with tab_c:
     designs = [(hx.PRESET_LABELS[n], sim(hx.presets(n))) for n in hx.PRESET_NAMES]

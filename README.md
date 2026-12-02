@@ -21,6 +21,7 @@ The app opens at http://localhost:8501.
 | File | What it does |
 |---|---|
 | `app.py` | The Streamlit interface: sidebar design controls, goal cards, charts, comparison, sweep, report |
+| `design_guide.py` | Explanations of every setting and the live "What would change?" table |
 | `hx_model.py` | The physics model: presets, transient simulation, goal checks, report text, geometry sweep (no Streamlit dependency) |
 | `machine_view.py` | Turns a simulation result into data for the animated cutaway and embeds it |
 | `components/machine_cute.html` | Cute cartoon cutaway (SVG) with in-browser playback (JavaScript) |
