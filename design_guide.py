@@ -33,6 +33,11 @@ TIPS = {
     "steam": "Steaming takes 1.2 kW from the boiler for 40 s after each shot, which cools the next shot slightly.",
     "iv": "Shots close together don't give the machine time to recover, so later shots drift further from the first.",
     "spd": "Only changes the daily energy estimate (kWh/day).",
+    "eco": "When nobody is using the machine, the boiler cools to a lower standby temperature, then wakes up before the next rush. Saves most when there are long quiet gaps.",
+    "eco_drop": "How far the boiler cools in standby. Deeper standby can save more energy, but takes longer to wake up.",
+    "wake": "How many minutes before the first shot the machine starts reheating. Too short and the group isn't fully hot; too long wastes energy.",
+    "clean": "Rinses hot water through the group for 4 s after every shot. Uses a little energy and cools the group slightly. Adds $25.",
+    "screen": "Shows temperature, pressure and energy use on the machine. Helpful for the barista, but doesn't change the physics. Adds $18.",
 }
 
 RECIPES = """
@@ -126,6 +131,26 @@ GUIDE = [
          "Both pre-warm the water entering the HX during a shot, which slightly steadies shots (about −1 K swing and spread). "
          "In this model the daily energy saving is small because shots use little water. Drain preheater +$30, inlet coil +$8."),
     ]),
+    ("Smart & eco features", [
+        ("Energy-saving standby",
+         "After the machine has been idle for 2 minutes, the boiler setpoint drops by the **standby temperature drop**, and the "
+         "heater switches off until the boiler has cooled to it. A smart wake brings it back to full temperature before the next rush.",
+         "It only saves energy if the boiler actually cools. Heat loss follows Newton's law of cooling, so a well-insulated boiler "
+         "cools very slowly. In our tests on the Insulated machine, standby saved 0.06–0.13 kWh a day at home (6 shots, long gaps "
+         "between rushes) but almost nothing in a busy café (60 shots, short gaps). In a busy café, insulation and a small boiler "
+         "matter far more. Free on a PID machine (it's software); $15 otherwise."),
+        ("Smart wake",
+         "How many minutes before the first shot of the morning the machine starts reheating from standby.",
+         "Too short and the brass group is still cool when the first shot is pulled, so shot 1 comes out cooler. Watch the "
+         "boiler line dip and recover in the live chart."),
+        ("Self-cleaning flush",
+         "A 4-second rinse of hot water through the group straight after each shot, which washes away coffee oils.",
+         "Each flush throws away about 2 kJ of heat, roughly 0.04 kWh a day for a café making 60 shots, and cools the group a "
+         "little. A small price for a cleaner machine and better-tasting coffee. Adds $25."),
+        ("Smart screen",
+         "A display on the machine showing temperature, pressure and energy use.",
+         "No effect on the physics. It's there for the barista, like the readouts above the machine in this game. Adds $18."),
+    ]),
     ("How it is used", [
         ("Steam milk after each shot",
          "Steaming draws 1.2 kW of steam from the boiler for 40 seconds after each shot.",
@@ -189,6 +214,12 @@ def variants(p: dict) -> list[tuple[str, str, dict]]:
     add("Heat recovery", [(LABELS["rec"][r], {"rec": r}) for r in LABELS["rec"] if r != p["rec"]])
     if p["rec"] == "drain":
         add("Heat recovery", _num(p, "eps", 0.15, 0.1, 0.7, "Preheater effectiveness", "", "{:.2f}"))
+    add("Smart & eco", [("Energy-saving standby " + ("off" if p.get("eco") else "on"), {"eco": not p.get("eco")})])
+    if p.get("eco"):
+        add("Smart & eco", _num(p, "eco_drop", 10, 5, 60, "Standby drop", "°C", "{:.0f}"))
+        add("Smart & eco", _num(p, "wake", 3, 2, 15, "Smart wake", "min", "{:.0f}"))
+    add("Smart & eco", [("Self-cleaning flush " + ("off" if p.get("clean") else "on"), {"clean": not p.get("clean")})])
+    add("Smart & eco", [("Smart screen " + ("off" if p.get("screen") else "on"), {"screen": not p.get("screen")})])
     add("Use", [("Steaming " + ("off" if p["steam"] else "on"), {"steam": not p["steam"]})])
     add("Use", _num(p, "iv", 1, 1, 5, "Time between shots", "min", "{:.1f}"))
     return V

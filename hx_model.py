@@ -53,12 +53,13 @@ T0 = 30 * 60       # first shot [s]
 SHOT = 27          # shot length [s]
 MS = 0.002         # brew flow [kg/s]
 
-PRESET_NAMES = ["classic", "insulated", "hybrid", "budget"]
+PRESET_NAMES = ["classic", "insulated", "hybrid", "budget", "eco"]
 PRESET_LABELS = {
     "classic": "Classic E61 HX",
     "insulated": "Insulated HX",
     "hybrid": "Hybrid HX + trim",
     "budget": "Budget",
+    "eco": "Smart Eco",
 }
 
 
@@ -68,7 +69,8 @@ def presets(name: str) -> dict:
     p = dict(geo="straight", L=0.20, d=20, coil=60, mat="cu",
              bv=1.8, bm="br", ins="none", it=10, P=1400, ts=123, ctrl="ps",
              gic=1.0, gm=4, trim=False, pt=250, tt=93, rec="none", eps=0.4,
-             steam=True, iv=2, spd=6)
+             steam=True, iv=2, spd=6,
+             eco=False, eco_drop=20, wake=10, clean=False, screen=False)
     name = name.lower()
     if name == "classic":       # E61-style HX, bare brass boiler, pressurestat
         pass
@@ -80,8 +82,12 @@ def presets(name: str) -> dict:
     elif name == "budget":      # stainless, thin wool, bimetal thermostat
         p.update(d=14, mat="ss", bv=1.5, bm="ss", ins="wool", it=8, P=1200,
                  ts=121, ctrl="th", gic=1.2, gm=3)
+    elif name == "eco":         # result of eco_study.py: least energy that still meets every goal
+        p.update(L=0.15, d=8, mat="cu", bv=0.6, bm="ss", ins="aer", it=25, P=800, ts=122, ctrl="pid",
+                 gic=0.4, gm=1.0, trim=True, pt=250, tt=93.0, rec="none",
+                 eco=True, eco_drop=30, wake=6, clean=True, screen=True)
     else:
-        raise ValueError(f'Unknown preset "{name}". Use classic, insulated, hybrid or budget.')
+        raise ValueError(f'Unknown preset "{name}". Use classic, insulated, hybrid, budget or eco.')
     p["name"] = name
     return p
 
@@ -132,6 +138,16 @@ def hx_UA(p: dict, g: dict, m: float) -> dict:
           + math.log(g["dO"] / g["di"]) / (2 * math.pi * k * L)
           + 1 / (ho * math.pi * g["dO"] * L))
     return dict(UA=1 / Rt, Re=Re, hi=hi, fac=fac)
+
+
+def hx_resistances(p: dict, g: dict, m: float) -> dict:
+    """The three thermal resistances in series between boiler water and brew water [K/W]."""
+    a = hx_UA(p, g, m)
+    ho = 2500.0 * (2.125 if p["geo"] == "fin" else 1.0)
+    L = g["L"]
+    return {"Inside the tube (water convection)": 1 / (a["hi"] * math.pi * g["di"] * L),
+            "Through the tube wall (conduction)": math.log(g["dO"] / g["di"]) / (2 * math.pi * MAT[p["mat"]]["k"] * L),
+            "Outside the tube (boiling water)": 1 / (ho * math.pi * g["dO"] * L)}
 
 
 def u_boil(p: dict) -> float:
@@ -185,6 +201,12 @@ class Result:
     steady: float
     bom: list = field(default_factory=list)
     total: float = 0.0
+    ecoW: float = 0.0          # standby power with eco mode (= idleW when eco is off) [W]
+    Eflush: float = 0.0        # energy used by self-clean flushes in the session [J]
+    energy: dict = field(default_factory=dict)   # kWh/day by where it goes
+    saved: float = 0.0         # kWh/day saved by eco standby
+    steamTmin: float = float("nan")   # lowest boiler temperature while steaming milk [degC]
+    standby: tuple = ()        # (start, end) of the eco standby window in the session [s]
 
 
 def simulate(p: dict) -> Result:
@@ -209,6 +231,11 @@ def simulate(p: dict) -> Result:
     ts, P = p["ts"], p["P"]
     trim, steam, rec_mode = bool(p["trim"]), bool(p["steam"]), p["rec"]
     gic = p["gic"]
+    eco, clean = bool(p.get("eco", False)), bool(p.get("clean", False))
+    eco_drop, wake_t = float(p.get("eco_drop", 20)), T0 - float(p.get("wake", 10)) * 60
+    after_t = float(at[-1]) + SHOT + 50 + 120                # standby again 2 min after the last steam
+    t_boil = None                                            # first time the boiler reaches setpoint
+    stby = [None, None]
 
     # cache UA for the two common flow states isn't possible (thermosiphon flow
     # varies), so compute per step; cheap enough.
@@ -216,7 +243,7 @@ def simulate(p: dict) -> Result:
     Tb = Tg = Ts = Tm = TC
     seg = [TC] * NSEG
     on = False
-    I = E = Eshot = idleE = corr = 0.0
+    I = E = Eshot = idleE = corr = Eflush = 0.0
     Tg30 = float("nan")
 
     nSteps = int(math.floor(TEND / DT)) + 1
@@ -224,6 +251,10 @@ def simulate(p: dict) -> Result:
     rt = np.zeros(nRec); rTb = np.zeros(nRec); rTg = np.zeros(nRec); rhx = np.zeros(nRec)
     rbrew = np.full(nRec, np.nan); rQh = np.zeros(nRec); rQt = np.zeros(nRec)
     rE = np.zeros(nRec); rseg = np.zeros((nRec, NSEG))
+    # energy bookkeeping for the heat-flow view: power right now [W] and running totals [J]
+    rPloss = np.zeros(nRec); rPcof = np.zeros(nRec); rPst = np.zeros(nRec); rQhx = np.zeros(nRec)
+    rEloss = np.zeros(nRec); rEcof = np.zeros(nRec); rEst = np.zeros(nRec)
+    Eloss = Ecof = Est = 0.0
     shot_pts = [[] for _ in range(4)]
     r = 0
     at_l = [float(a) for a in at]
@@ -237,7 +268,17 @@ def simulate(p: dict) -> Result:
                 k = j + 1
             if steam and at_l[j] + SHOT + 10 <= t < at_l[j] + SHOT + 50:
                 st = True
-        ms = MS if k > 0 else 0.0
+        flush = clean and any(a + SHOT + 2 <= t < a + SHOT + 6 for a in at_l)   # self-clean rinse
+        ms = MS if (k > 0 or flush) else 0.0
+
+        # ----- eco standby: lower the setpoint while nobody is using the machine -----
+        standby = False
+        if eco and t_boil is not None:
+            standby = (t_boil + 120 <= t < wake_t) or t >= after_t
+            if standby and t < T0:
+                stby[0] = t if stby[0] is None else stby[0]
+                stby[1] = t
+        ts = p["ts"] - eco_drop if standby else p["ts"]
 
         # ----- boiler controller -----
         Ts = Ts + (Tb - Ts) * DT / tau_s                      # lagged sensor
@@ -299,7 +340,12 @@ def simulate(p: dict) -> Result:
                     Qt = corr * ms * CP
             if k == 1:
                 Eshot += ms * CP * (brew - Tin) * DT
+            pcof = ms * CP * (brew - Tin)            # heat carried out in the water leaving the group
+            if flush:
+                Eflush += ms * CP * (brew - Tin) * DT
+                brew = float("nan")
         else:
+            pcof = 0.0
             corr = 0.0
             if trim:
                 Qt = max(0.0, min(p["pt"], 40 * (p["tt"] - Tg)))
@@ -308,6 +354,11 @@ def simulate(p: dict) -> Result:
         Tg = Tg + (Qgw + (Qt if ms == 0 else 0.0) - UAgl * (Tg - TAMB)) * DT / Cg
         Tb = Tb + (Qh - (lossB - Qrec) - Qhx - (1200 if st else 0)) * DT / Cb
         E += (Qh + Qt) * DT
+        ploss = (lossB - Qrec) + UAgl * (Tg - TAMB)
+        pst = 1200.0 if st else 0.0
+        Eloss += ploss * DT; Ecof += pcof * DT; Est += pst * DT
+        if t_boil is None and Tb >= p["ts"] - 2:
+            t_boil = t
         if 25 * 60 <= t < T0:
             idleE += (lossB + UAgl * (Tg - TAMB)) * DT
         if math.isnan(Tg30) and t >= T0:
@@ -317,10 +368,21 @@ def simulate(p: dict) -> Result:
         if step % 4 == 0:
             rt[r] = t; rTb[r] = Tb; rTg[r] = Tg; rhx[r] = Thx; rbrew[r] = brew
             rQh[r] = Qh; rQt[r] = Qt; rE[r] = E; rseg[r, :] = seg
+            rPloss[r] = ploss; rPcof[r] = pcof; rPst[r] = pst; rQhx[r] = Qhx
+            rEloss[r] = Eloss; rEcof[r] = Ecof; rEst[r] = Est
             r += 1
 
+    ts = p["ts"]                                             # results use the normal setpoint
+    steamTmin = float("nan")
+    if steam:
+        win = np.zeros(r, bool)
+        for a in at_l:
+            win |= (rt[:r] >= a + SHOT + 10) & (rt[:r] < a + SHOT + 50)
+        steamTmin = float(rTb[:r][win].min())
     rec = dict(t=rt[:r], Tb=rTb[:r], Tg=rTg[:r], hx=rhx[:r], brew=rbrew[:r],
-               Qh=rQh[:r], Qt=rQt[:r], E=rE[:r], seg=rseg[:r])
+               Qh=rQh[:r], Qt=rQt[:r], E=rE[:r], seg=rseg[:r],
+               Ploss=rPloss[:r], Pcof=rPcof[:r], Pst=rPst[:r], Qhx=rQhx[:r],
+               Eloss=rEloss[:r], Ecof=rEcof[:r], Est=rEst[:r])
 
     # ---------- results ----------
     gTarget = p["tt"] if trim else Tg30
@@ -342,7 +404,43 @@ def simulate(p: dict) -> Result:
     spread = max(means) - min(means)
     idleW = idleE / 300
     steamE = (1200 * 40) if steam else 0
-    day = (rec["E"][ir] + idleW * (8 * 3600 - ready) + p["spd"] * (Eshot + steamE)) / 3.6e6
+    # ---------- daily energy (8-hour opening day) ----------
+    # Shots come in rushes of four, like the simulated session, with quiet gaps between rushes.
+    # Over a gap the machine starts and ends at full temperature, so by the first law the heater must
+    # replace exactly the heat lost during the gap. Without eco mode that is idleW x gap. With eco mode
+    # the machine waits 2 min, then switches off and cools (Newton's law of cooling, time constant
+    # tau = C / UA) towards the standby temperature, holds it, and wakes `wake` minutes before the rush.
+    Ctot = Cb + Cg + Cm
+    UAtot = idleW / max(ts - TAMB, 1e-6)
+    tau = Ctot / max(UAtot, 1e-9)
+    open_s = max(0.0, 8 * 3600 - ready)
+    rushes = max(1.0, p["spd"] / 4)
+    rush_s = 4 * p["iv"] * 60 + 120
+    gap = max(0.0, open_s / rushes - rush_s)
+    ecoW = idleW * max(0.0, ts - eco_drop - TAMB) / (ts - TAMB) if eco else idleW
+    sleep = gap - 120 - p.get("wake", 10) * 60 if eco else 0.0
+    if sleep > 0:
+        dT0, dT1 = ts - TAMB, max(1e-6, ts - eco_drop - TAMB)
+        t_cool = tau * math.log(dT0 / dT1) if dT1 < dT0 else 0.0
+        if sleep < t_cool:      # still cooling when it wakes: lost heat = stored heat released
+            lost = Ctot * dT0 * (1 - math.exp(-sleep / tau))
+        else:                   # cooled to standby temperature, then held there
+            lost = Ctot * (dT0 - dT1) + ecoW * (sleep - t_cool)
+        gapE = idleW * (gap - sleep) + lost
+    else:
+        gapE = idleW * gap
+    steamE = (1200 * 40) if steam else 0
+    energy = {  # kWh/day by where it goes
+        "Warm-up": rec["E"][ir] / 3.6e6,
+        "Heat lost while idle": (idleW * rush_s * rushes + gapE * rushes) / 3.6e6,
+        "Coffee (brew water)": p["spd"] * Eshot / 3.6e6,
+        "Milk steaming": p["spd"] * steamE / 3.6e6,
+        "Self-clean flushes": p["spd"] * Eflush / 4 / 3.6e6,
+    }
+    if rushes * rush_s > open_s:   # very busy day: no quiet gaps at all
+        energy["Heat lost while idle"] = idleW * open_s / 3.6e6
+    day = float(sum(energy.values()))
+    standby_saving = (idleW * gap - gapE) * rushes / 3.6e6
 
     a = hx_UA(p, g, MS)
     ntu = a["UA"] / (MS * CP)
@@ -370,12 +468,19 @@ def simulate(p: dict) -> Result:
         bom.append(("Drain-water preheater", 30))
     elif rec_mode == "jacket":
         bom.append(("Boiler-jacket inlet coil", 8))
+    if eco:
+        bom.append(("Eco standby + smart wake", 0 if is_pid else 15))   # software on a PID board
+    if clean:
+        bom.append(("Self-clean flush valve", 25))
+    if p.get("screen"):
+        bom.append(("Smart screen (temp, pressure, energy)", 18))
 
     return Result(p=p, g=g, rec=rec, shots=shots, spread=spread, ready=ready,
                   idleW=idleW, day=day, Eshot=Eshot, ntu=ntu, UA=a["UA"], Re=a["Re"],
                   hi=a["hi"], dp=dp, at=at, Tg30=Tg30, bar=gauge_bar(ts),
                   lossBoil=UAb * (ts - TAMB), steady=ts - (ts - TC) * math.exp(-ntu),
-                  bom=bom, total=float(sum(c for _, c in bom)))
+                  bom=bom, total=float(sum(c for _, c in bom)), ecoW=ecoW, Eflush=Eflush, energy=energy, saved=standby_saving, steamTmin=steamTmin,
+                  standby=tuple(stby) if stby[0] is not None else ())
 
 
 # =====================================================================
@@ -398,7 +503,7 @@ def goals(R: Result) -> list[dict]:
 
 def notes(R: Result) -> list[str]:
     p, msg = R.p, []
-    if R.g["clamped"]:
+    if R.g["L"] < p["L"] - 0.02:
         msg.append(f"Tube shortened to {R.g['L']:.2f} m to fit the {p['bv']:.1f} L boiler.")
     if p["geo"] == "helix" and p["coil"] / 1000 > 0.8 * R.g["D"]:
         msg.append(f"Coil limited to {R.g['coil'] * 1000:.0f} mm to fit inside the boiler.")
@@ -406,6 +511,9 @@ def notes(R: Result) -> list[str]:
         msg.append("Aluminium corrodes in hot water and needs a food-safe coating.")
     if R.shots[0].start > 96:
         msg.append("Shot 1 starts hot: a real machine would need a cooling flush.")
+    if p.get("steam") and R.steamTmin == R.steamTmin and R.steamTmin < 110:
+        msg.append(f"The boiler drops to {R.steamTmin:.0f} °C while steaming milk, so steam pressure would be weak "
+                   f"(about {max(0, gauge_bar(R.steamTmin)):.1f} bar). Try a bigger boiler, more heater power or a higher setpoint.")
     return msg
 
 
@@ -420,7 +528,7 @@ def report(R: Result, base: Result | None = None) -> str:
         was = lambda i: f"   (was {bv[i]:.1f})"
     else:
         was = lambda i: ""
-    out = [f"=== {str(R.p.get('name', 'custom')).upper()} ==="]
+    out = [f"=== {PRESET_LABELS.get(R.p.get('name'), 'Custom design').upper()} ==="]
     out.append(f"Heats quick       {lbl(G[0]['ok']):<4}  {R.ready / 60:6.1f} min to brew-ready (goal <= 15){was(0)}")
     out.append(f"Low heat loss     {lbl(G[1]['ok']):<4}  {R.idleW:6.0f} W idle, {R.day:.2f} kWh/day (goal <= 40 W){was(1)}")
     out.append(f"Holds temperature {lbl(G[2]['ok']):<4}  {s1.start:6.1f} degC shot-1 start, swing {s1.swing:.1f} K, "
@@ -449,7 +557,7 @@ def report(R: Result, base: Result | None = None) -> str:
     for name, cost in R.bom:
         out.append(f"  {name:<34} ${cost:5.0f}")
     out.append(f"  {'Total':<34} ${R.total:5.0f}")
-    if g["clamped"]:
+    if g["L"] < R.p["L"] - 0.02:
         out += ["", f"Note: tube shortened to {g['L']:.2f} m to fit the {R.p['bv']:.1f} L boiler."]
     if s1.start > 96:
         out.append("Note: shot 1 starts hot; a real machine would need a cooling flush.")

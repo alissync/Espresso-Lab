@@ -15,6 +15,7 @@ import streamlit as st
 
 import hx_model as hx
 import design_guide as guide
+import eco_page
 import machine_view
 import menu_scene
 
@@ -75,11 +76,31 @@ div[data-testid="stDataFrame"] {{border:3px solid {LINE}; border-radius:14px; bo
 .step {{font-weight:700; font-size:1.25rem; margin:1.3rem 0 .4rem; display:flex; align-items:center; gap:10px}}
 .step .n {{display:inline-grid; place-items:center; width:34px; height:34px; border-radius:50%; background:{PINK}; color:#fff;
         border:3px solid {LINE}; box-shadow:0 3px 0 {LINE}; font-size:1.05rem}}
-.starter {{background:#fff; border:3px solid {LINE}; border-radius:18px; box-shadow:0 5px 0 {LINE}; padding:12px 14px; min-height:142px}}
+.starter {{background:#fff; border:3px solid {LINE}; border-radius:18px; box-shadow:0 5px 0 {LINE}; padding:12px 14px; min-height:178px}}
 .starter.on {{background:#fff0f5; border-color:{PINK}; box-shadow:0 5px 0 {PINK}}}
 .starter .e {{font-size:1.9rem; line-height:1}} .starter .nm {{font-weight:700; font-size:1.1rem; margin:4px 0 2px}}
 .starter .d {{color:{MUTE}; font-size:.88rem; line-height:1.3}}
 .st-key-howto_box {{background:#fff; border:3px solid {LINE}; border-radius:20px; box-shadow:0 5px 0 {LINE}; padding:14px 20px; margin-top:14px}}
+.step .sub {{font-weight:500; font-size:.95rem; color:{MUTE}; margin-left:4px}}
+.coffee {{background:#fff; border:3px solid {LINE}; border-radius:22px; box-shadow:0 6px 0 {LINE}; padding:16px 20px; height:100%}}
+.coffee .cl {{font-weight:600; color:{MUTE}}}
+.coffee .cv {{font-size:4rem; font-weight:700; line-height:1; margin:6px 0 8px}} .coffee .cv span {{font-size:1.6rem; margin-left:4px}}
+.cpill {{display:inline-block; font-weight:700; padding:4px 14px; border-radius:999px; border:3px solid {LINE}; font-size:1.05rem}}
+.coffee .ctaste {{margin:10px 0 6px; font-size:1rem}}
+.coffee .cwhy {{background:#fff4ea; border-radius:14px; padding:10px 12px; font-size:.93rem; line-height:1.4}}
+.steady {{background:#ffe9ee; border-radius:12px; padding:8px 12px; font-size:.9rem; line-height:1.4; margin:0 0 8px}}
+.steady.ok {{background:#e3f7ef}}
+.change {{background:#fffbe8; border:3px solid {LINE}; border-radius:16px; padding:8px 14px; margin:2px 0 8px; font-size:.95rem; line-height:1.5}}
+.shots {{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px}}
+@media (max-width:800px) {{.shots {{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
+.shotc {{background:#fff; border:3px solid {LINE}; border-radius:18px; box-shadow:0 5px 0 {LINE}; padding:10px 14px}}
+.shotc .sn {{font-weight:600; color:{MUTE}}} .shotc .sv {{font-size:1.9rem; font-weight:700; margin:2px 0 6px}}
+.shotc .cpill {{font-size:.85rem; padding:2px 10px; border-width:2.5px}} .shotc .sd {{font-size:.85rem; color:{MUTE}; margin-top:6px; line-height:1.35}}
+.cnote {{color:{MUTE}; font-size:.9rem; margin:10px 2px 0; line-height:1.45}}
+.chain {{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0 10px}}
+.chain .link {{background:#fff; border:3px solid {LINE}; border-radius:16px; box-shadow:0 4px 0 {LINE}; padding:8px 12px; text-align:center; min-width:118px}}
+.chain .link .e {{font-size:1.5rem}} .chain .link b {{display:block}} .chain .link span {{font-size:.82rem; color:{MUTE}}}
+.chain .arr {{font-size:1.4rem; font-weight:700; color:{PINK}}}
 .st-key-howto_box ol {{padding-left:1.6rem}} .st-key-howto_box li {{margin:.3rem 0}}
 </style>
 """, unsafe_allow_html=True)
@@ -127,6 +148,12 @@ SPEC = [
     sec("Heat recovery"),
     dd("rec", "Recovery", ["None", "Drain-water preheater", "Inlet coil on boiler skin"], ["none", "drain", "jacket"]),
     sl("eps", "Preheater effectiveness", 0.1, 0.7, 0.05, "", "%.2f", lambda p: p["rec"] == "drain"),
+    sec("Smart & eco features"),
+    chk("eco", "Energy-saving standby"),
+    sl("eco_drop", "Standby temperature drop", 5, 60, 5, DEG, "%.0f", lambda p: p["eco"]),
+    sl("wake", "Smart wake before the first shot", 2, 15, 1, "min", "%.0f", lambda p: p["eco"]),
+    chk("clean", "Self-cleaning flush after each shot"),
+    chk("screen", "Smart screen (temperature, pressure, energy)"),
     sec("How it is used"),
     chk("steam", "Steam milk after each shot"),
     sl("iv", "Time between shots", 1, 5, 0.5, "min", "%.1f"),
@@ -157,6 +184,11 @@ def current_params() -> dict:
 
 def load_preset(name):
     apply_params(hx.presets(name))
+    st.session_state.base_preset = name
+
+
+def reset_design():
+    load_preset(st.session_state.get("base_preset", "classic"))
 
 
 def mark_custom():
@@ -185,8 +217,9 @@ if "screen" not in st.session_state:
     st.session_state.screen = "menu"
 # Streamlit forgets a widget's value when the widget is not drawn; re-saving the
 # values each run keeps the design while the menu or guide screen is showing.
-for _pid in PARAM_IDS:
-    st.session_state[_key(_pid)] = st.session_state[_key(_pid)]
+st.session_state.setdefault("explain", True)
+for _k in [_key(_pid) for _pid in PARAM_IDS] + ["explain"]:
+    st.session_state[_k] = st.session_state[_k]
 
 
 def goto(screen):
@@ -194,10 +227,27 @@ def goto(screen):
 
 
 HOW_TO_PLAY = """
-1. **🏪 Pick a starter machine.** Four ready-made designs to begin from.
-2. **🛠️ Tweak it in the sidebar.** Change the tube, boiler, insulation and controls. Hover the ⓘ next to any setting for a tip.
-3. **▶ Watch it run.** Press Play under the machine to watch a morning at the café: warm-up, four shots and milk steaming.
-4. **⭐ Earn all 4 stars.** Heats quick, low heat loss, holds temperature and cheap. Stuck? Follow the 💡 hint or open the Design guide.
+1. **🏪 Pick a starter machine.** Five ready-made designs to begin from.
+2. **☕ Check your coffee.** See how hot your espresso comes out, and turn the quick dials to see what changes it.
+3. **🛠️ Tweak the design in the sidebar.** Every setting has a short explanation underneath it.
+4. **▶ Watch it run.** Press Play under the machine to watch a morning at the café: warm-up, four shots and milk steaming.
+5. **⭐ Earn all 4 stars.** Heats quick, low heat loss, holds temperature and cheap. Stuck? Follow the 💡 hint or open the Design guide.
+"""
+
+BUTTONS_HELP = """
+| Button | What it does |
+|---|---|
+| **Start from this** | Loads a starter machine. Your sidebar settings change to match it. |
+| **↺ Reset** (sidebar) | Undoes all your changes and goes back to the starter you picked. |
+| **Quick dials** | Boiler temperature, tube length and tube diameter: the three settings that move coffee temperature most directly. |
+| **📌 Pin as baseline** | Remembers this design, so the goal cards show "Baseline: …" while you try changes. |
+| **▶ / ❚❚** | Plays or pauses the morning. The machine, narration and live charts all follow it. |
+| **Timeline bar** | Click or drag to jump to any moment. |
+| **Warm-up, Ready, Shot 1–4, Steam, End** | Jump straight to that moment. |
+| **Speed** and **Slow-mo shots** | How fast the morning plays; slow-mo slows down during shots so you can watch them pour. |
+| **Thermal / Natural / Glass** | Colour by temperature, natural colours, or a see-through view of every part. |
+| **📖 Design guide** | What every setting does and which changes would help your machine right now. |
+| **🌿 Eco study** | How the Smart Eco machine was designed, with the energy results. |
 """
 
 STARTERS = {
@@ -205,6 +255,7 @@ STARTERS = {
     "insulated": ("🧣", "Insulated", "Wrapped in aerogel with a PID controller. Saves lots of energy, but the shots run hot."),
     "hybrid": ("⚡", "Hybrid", "Small insulated boiler plus a trim stage at the group that steers every shot. The expert design."),
     "budget": ("🪙", "Budget", "Stainless parts, thin wool and a simple thermostat. Cheap to build, hard to tame."),
+    "eco": ("🌿", "Smart Eco", "Our design study's winner: a tiny insulated boiler with electronic brew control, standby and self-cleaning."),
 }
 
 def start_game():
@@ -224,7 +275,7 @@ if st.session_state.screen == "menu":
     st.iframe(menu_scene.scene_html("open" if st.session_state.get("opened") else "closed"), height="content")
     st.write("")
     with st.container(key="menu_btns"):
-        c = st.columns([0.6, 1.4, 1.2, 1.2, 0.6])
+        c = st.columns([0.3, 1.4, 1.2, 1.2, 1.2, 0.3])
         with c[1]:
             st.button("▶  Play", key="btn_play", width="stretch", on_click=start_game)
         with c[2]:
@@ -232,10 +283,14 @@ if st.session_state.screen == "menu":
         with c[3]:
             st.button("❓  How to play", key="btn_help", width="stretch",
                       on_click=lambda: st.session_state.update(show_help=not st.session_state.get("show_help", False)))
+        with c[4]:
+            st.button("🌿  Eco study", key="btn_eco", width="stretch", on_click=goto, args=("study",))
     if st.session_state.get("show_help"):
         with st.container(key="howto_box"):
             st.markdown("**How to play**")
             st.markdown(HOW_TO_PLAY)
+            st.markdown("**What the buttons do**")
+            st.markdown(BUTTONS_HELP)
     st.stop()
 
 SECTIONS = []
@@ -244,12 +299,17 @@ for _s in SPEC:
         SECTIONS.append((_s["label"], []))
     else:
         SECTIONS[-1][1].append(_s)
-SEC_ICONS = {"Heat-exchanger tube": "🌀", "Steam boiler": "🔥", "Group and control": "🎛️", "Heat recovery": "♻️", "How it is used": "☕"}
+SEC_ICONS = {"Heat-exchanger tube": "🌀", "Steam boiler": "🔥", "Group and control": "🎛️", "Heat recovery": "♻️",
+             "Smart & eco features": "🌿", "How it is used": "☕"}
 
 with st.sidebar:
     st.markdown("### 🛠️ Build your machine")
-    _start = STARTERS.get(st.session_state.design_name)
-    st.caption(f"Based on: **{_start[1] if _start else 'your own design'}**. Hover ⓘ on any setting for a tip.")
+    _base = STARTERS[st.session_state.get("base_preset", "classic")][1]
+    _custom = st.session_state.design_name == "custom"
+    st.caption(f"Based on: **{_base}**{' (with your changes)' if _custom else ''}.")
+    st.button(f"↺ Reset to {_base}", width="stretch", on_click=reset_design, disabled=not _custom,
+              help="Undo all your changes and go back to the starter machine you picked.")
+    st.toggle("Show explanations", key="explain", help="Show a short explanation under every setting.")
     p_now = current_params()
     for i, (label, items) in enumerate(SECTIONS):
         with st.expander(f"{SEC_ICONS[label]}  {label}", expanded=i < 2):
@@ -266,6 +326,8 @@ with st.sidebar:
                     unit = f" ({s['unit']})" if s["unit"] else ""
                     st.slider(s["label"] + unit, float(s["lo"]), float(s["hi"]), step=float(s["step"]), key=k,
                               format=s["fmt"], disabled=off, on_change=mark_custom, help=tip)
+                if st.session_state.explain and tip and not off:
+                    st.caption(tip)
 
 p = current_params()
 R = sim(p)
@@ -323,12 +385,17 @@ design in the sidebar while you read.</p></div>""", unsafe_allow_html=True)
     st.button("← Back to game", key="back2", type="primary", on_click=goto, args=("game",))
     st.stop()
 
+if st.session_state.screen == "study":
+    eco_page.render(sim, load_preset, goto)
+    st.stop()
+
 # ----------------------------------------------------------------------------
 # Header
 # ----------------------------------------------------------------------------
-nav = st.columns([1, 1.3, 4])
+nav = st.columns([1, 1.3, 1.2, 3.2])
 nav[0].button("🏠 Menu", width="stretch", on_click=goto, args=("menu",))
 nav[1].button("📖 Design guide", width="stretch", on_click=goto, args=("guide",))
+nav[2].button("🌿 Eco study", width="stretch", on_click=goto, args=("study",))
 st.markdown("""<div class="hero"><h1>☕ Espresso Lab</h1>
 <p>Build a machine that warms up fast, wastes little energy, pulls every shot at the perfect temperature and stays
 on budget. Earn all four stars and the café can open its doors!</p></div>""", unsafe_allow_html=True)
@@ -336,15 +403,19 @@ with st.expander("❓ How to play", expanded=not st.session_state.get("seen_help
     st.markdown(HOW_TO_PLAY)
     st.caption("The simulation acts out one morning: the machine is switched on cold, heats for 30 minutes, "
                "then makes four shots a couple of minutes apart and runs to 45 minutes.")
+    st.markdown("**What the buttons do**")
+    st.markdown(BUTTONS_HELP)
 st.session_state.seen_help = True
 
 
-def step(n, text):
-    st.markdown(f'<div class="step"><span class="n">{n}</span>{text}</div>', unsafe_allow_html=True)
+def step(n, text, sub=""):
+    sub = f'<span class="sub">{sub}</span>' if sub else ""
+    st.markdown(f'<div class="step"><span class="n">{n}</span>{text}{sub}</div>', unsafe_allow_html=True)
 
 
+# ---------- 1. starter machines ----------
 step(1, "Pick a starter machine")
-for c, name in zip(st.columns(4), hx.PRESET_NAMES):
+for c, name in zip(st.columns(len(hx.PRESET_NAMES)), hx.PRESET_NAMES):
     e, nm, d = STARTERS[name]
     on = st.session_state.design_name == name
     c.markdown(f'<div class="starter{" on" if on else ""}"><div class="e">{e}</div><div class="nm">{nm}</div>'
@@ -352,12 +423,144 @@ for c, name in zip(st.columns(4), hx.PRESET_NAMES):
     c.button("✓ Building this" if on else "Start from this", key=f"start_{name}", on_click=load_preset, args=(name,),
              width="stretch", type="primary" if on else "secondary")
 if st.session_state.design_name == "custom":
-    st.caption("✏️ You've changed the design, so it's now your own custom machine. Pick a starter again to reset.")
+    st.caption("✏️ You've changed the design, so it's now your own custom machine. Use **↺ Reset** in the sidebar to undo your changes.")
 
-# ----------------------------------------------------------------------------
-# Goal cards
-# ----------------------------------------------------------------------------
-step(2, "Check your goals")
+
+# ---------- 2. your coffee: big result, verdict, quick dials, cause and effect ----------
+def verdict(T):
+    if T > 95:
+        return "🔥 Too hot", "#ffd1dc", "Water this hot pulls bitter, burnt-tasting compounds out of the coffee (over-extraction)."
+    if T < 92:
+        return "🧊 Too cool", "#d7ecff", "Water this cool can't dissolve enough of the coffee, so it tastes sour and thin (under-extraction)."
+    return "✨ Just right", "#c9f2e4", "92–95 °C dissolves the sweet, balanced flavours. This is where baristas aim."
+
+
+def why(R, p):
+    T = R.shots[0].mean
+    if p["trim"]:
+        base = f"Your trim stage measures the brew water and nudges it towards {p['tt']:.1f} °C, so the boiler and group matter less. "
+        if T < 92:
+            return base + f"Its {p['pt']:.0f} W heater can't lift the water far enough: give it more power or get hotter water to the group."
+        if T > 95:
+            return base + "The water reaching it is already too hot, and it can only cool so much: lower the boiler temperature."
+        return base + "It's doing its job."
+    if p["gic"] == 0:
+        return "There's no thermosiphon loop, so hot water never circulates to the group. The cold brass soaks the heat out of the brew water."
+    base = (f"Brew water picks up heat inside the HX tube from the {p['ts']:.0f} °C boiler, then flows through the group, "
+            f"which sat at {R.Tg30:.0f} °C before the shot. ")
+    if T > 95:
+        return base + "Together they're hotter than the coffee needs. Lower the boiler temperature, narrow the thermosiphon restrictor or use a narrower tube."
+    if T < 92:
+        return base + "Not enough heat reaches the brew water. Raise the boiler temperature, widen the thermosiphon restrictor or use a wider tube."
+    return base + "They're nicely balanced."
+
+
+DIALS = [("ts", "🌡️ Boiler temperature", 110, 130, 1, "%.0f °C"),
+         ("L", "📏 Tube length", 0.1, 3.0, 0.05, "%.2f m"),
+         ("d", "⭕ Tube diameter", 4, 25, 1, "%.0f mm")]
+for _k, *_ in DIALS:
+    st.session_state[f"q_{_k}"] = float(st.session_state[_key(_k)])
+
+
+def dial_changed(k):
+    st.session_state[_key(k)] = st.session_state[f"q_{k}"]
+    mark_custom()
+
+
+@st.cache_data(show_spinner=False, max_entries=128)
+def response(items, key, values):
+    base = dict(items)
+    return [sim(dict(base, **{key: v})).shots[0].mean for v in values]
+
+
+SPEC_BY_ID = {x["id"]: x for x in SPEC if x["kind"] != "sec"}
+
+
+def describe(k, v):
+    x = SPEC_BY_ID[k]
+    if x["kind"] == "dd":
+        return dict(zip(x["data"], x["items"]))[v]
+    if x["kind"] == "chk":
+        return "on" if v else "off"
+    return (x["fmt"] % v) + (f" {x['unit']}" if x["unit"] else "")
+
+
+coffee = R.shots[0].mean
+key_now = tuple(sorted(p.items()))
+prev = st.session_state.get("prev_state")
+if prev and prev[0] != key_now:
+    oldp = dict(prev[0])
+    diffs = [k for k in PARAM_IDS if oldp.get(k) != p.get(k)]
+    st.session_state.last_change = dict(diffs=diffs, old=oldp, coffee=prev[1], ready=prev[2], idle=prev[3], cost=prev[4],
+                                        preset=p["name"] if p["name"] in hx.PRESET_NAMES else None)
+st.session_state.prev_state = (key_now, coffee, R.ready / 60, R.idleW, R.total)
+
+step(2, "Your coffee", "how hot your espresso comes out, and why")
+vt, vbg, vtxt = verdict(coffee)
+s1_ = R.shots[0]
+if s1_.swing > 3 or R.spread > 1.5:
+    steady = (f'<div class="steady">⚠️ <b>But it isn\'t steady:</b> the temperature swings {s1_.swing:.1f} K during the shot and drifts '
+              f'{R.spread:.1f} K from shot to shot, so the <b>Holds temperature</b> goal isn\'t met yet (needs 3 K or less and 1.5 K or less).</div>')
+else:
+    steady = f'<div class="steady ok">✅ <b>Steady too:</b> swings {s1_.swing:.1f} K during the shot and drifts {R.spread:.1f} K between shots.</div>'
+
+cc = st.columns([1.15, 1.6], gap="medium")
+with cc[0]:
+    st.markdown(f"""<div class="coffee"><div class="cl">☕ Shot 1 average brew temperature</div>
+<div class="cv">{coffee:.1f}<span>°C</span></div>
+<div class="cpill" style="background:{vbg}">{vt}</div>
+<div class="ctaste">{vtxt}</div>{steady}
+<div class="cwhy"><b>Why?</b> {why(R, p)}</div></div>""", unsafe_allow_html=True)
+with cc[1]:
+    st.markdown("**Quick dials** · the three settings that change coffee temperature most directly")
+    dc = st.columns(3)
+    for col, (k, lab, lo, hi, stp, fmt) in zip(dc, DIALS):
+        col.slider(lab, float(lo), float(hi), step=float(stp), format=fmt, key=f"q_{k}", on_change=dial_changed, args=(k,))
+    ch = st.session_state.get("last_change")
+    if ch:
+        d_c = coffee - ch["coffee"]
+        arrow = "▲" if d_c > 0.05 else "▼" if d_c < -0.05 else "■"
+        if ch["preset"] and len(ch["diffs"]) > 1:
+            what = f"Switched to <b>{STARTERS[ch['preset']][1]}</b>"
+        elif len(ch["diffs"]) == 1:
+            k = ch["diffs"][0]
+            what = f"<b>{SPEC_BY_ID[k]['label']}</b> {describe(k, ch['old'][k])} → {describe(k, p[k])}"
+        else:
+            what = f"<b>{len(ch['diffs'])} settings</b> changed"
+        bits = [f"☕ coffee {ch['coffee']:.1f} → {coffee:.1f} °C <b>{arrow} {abs(d_c):.1f}</b>"]
+        if abs(R.ready / 60 - ch["ready"]) >= 0.1:
+            bits.append(f"⏱️ warm-up {ch['ready']:.1f} → {R.ready / 60:.1f} min")
+        if abs(R.idleW - ch["idle"]) >= 0.5:
+            bits.append(f"🔋 idle {ch['idle']:.0f} → {R.idleW:.0f} W")
+        if abs(R.total - ch["cost"]) >= 0.5:
+            bits.append(f"💰 ${ch['cost']:.0f} → ${R.total:.0f}")
+        st.markdown(f'<div class="change">🔁 <b>Last change:</b> {what}<br>' + " · ".join(bits) + "</div>", unsafe_allow_html=True)
+    else:
+        st.markdown('<div class="change">🔁 Change a dial or any setting and you\'ll see here exactly what it did to your coffee.</div>',
+                    unsafe_allow_html=True)
+    resp_vals = {"ts": tuple(range(110, 131, 2)), "L": (0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0),
+                 "d": (4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25)}
+    rc_ = st.columns(3)
+    for col, (k, lab, *_r) in zip(rc_, DIALS):
+        items = tuple(sorted((kk, vv) for kk, vv in p.items() if kk != k))
+        ys = response(items, k, resp_vals[k])
+        f = go.Figure()
+        f.add_hrect(y0=92, y1=95, fillcolor=GREEN, opacity=.18, line_width=0)
+        f.add_trace(go.Scatter(x=resp_vals[k], y=ys, mode="lines", line=dict(color=COPPER, width=3), hoverinfo="skip"))
+        f.add_trace(go.Scatter(x=[p[k]], y=[coffee], mode="markers", marker=dict(size=13, color=PINK, line=dict(color=LINE, width=2.5)),
+                               hovertemplate="you are here: %{y:.1f} °C<extra></extra>"))
+        lo_y, hi_y = min(min(ys), coffee, 90) - 1, max(max(ys), coffee, 97) + 1
+        f.update_layout(height=190, margin=dict(t=30, b=10, l=10, r=10), showlegend=False,
+                        title=dict(text=lab.split(" ", 1)[1], font=dict(size=13)),
+                        yaxis=dict(range=[lo_y, hi_y], title=None, ticksuffix="°"), xaxis=dict(title=None))
+        col.plotly_chart(f, width="stretch", config={"displayModeBar": False})
+    flat_note = (f" The tube-length line goes flat because a {'straight' if p['geo'] == 'straight' else 'finned'} tube can't be longer than "
+                 f"the boiler ({R.g['Lmax']:.2f} m here): pick a coil or serpentine to fit more." if p["geo"] in ("straight", "fin") else "")
+    st.caption("Each mini-chart shows how shot 1's temperature would change if you moved only that dial. "
+               "The pink dot is your machine; the green band is the 92–95 °C sweet spot." + flat_note)
+
+# ---------- 3. goals ----------
+step(3, "Check your goals", "earn all four stars")
 G = hx.goals(R)
 B = hx.goals(base) if base is not None else None
 ICONS = ["⏱️", "🔋", "🎯", "💰"]
@@ -416,7 +619,6 @@ if tip:
 else:
     st.markdown('<div class="win">🎉 The café can open! Your machine meets all four goals. Try making it even cheaper or more efficient.</div>',
                 unsafe_allow_html=True)
-    key_now = tuple(sorted(p.items()))
     if st.session_state.get("celebrated") != key_now:
         st.balloons()
         st.session_state.celebrated = key_now
@@ -424,14 +626,30 @@ else:
 for msg in hx.notes(R):
     st.warning(msg, icon="⚠️")
 
-step(3, "Watch it run")
-st.caption("Press ▶ to play the morning, drag along the timeline, or jump straight to a shot with the buttons underneath. The live charts below the machine follow along.")
+# ---------- 4. watch it run ----------
+step(4, "Watch it run", "press ▶ and follow the story")
+st.caption("Press ▶ to play the morning, drag along the timeline, or jump to a moment with the buttons underneath. "
+           "The narrator, the heat-flow panel and the live charts all follow along.")
 machine_view.render(R)
+
+TASTE = {"🔥 Too hot": "bitter, burnt edge", "🧊 Too cool": "sour and thin", "✨ Just right": "sweet and balanced"}
+cards = []
+for k_, s_ in enumerate(R.shots):
+    vt_, vbg_, _ = verdict(s_.mean)
+    cards.append(f"""<div class="shotc"><div class="sn">Shot {k_ + 1}</div><div class="sv">{s_.mean:.1f} °C</div>
+<div class="cpill" style="background:{vbg_}">{vt_}</div><div class="sd">Tastes {TASTE[vt_]}<br>
+starts {s_.start:.1f} °C · swings {s_.swing:.1f} K</div></div>""")
+drift = R.spread
+st.markdown('<div class="step" style="font-size:1.1rem;margin-top:1rem">🧾 Coffee report card</div>'
+            '<div class="shots">' + "".join(cards) + "</div>"
+            f'<div class="cnote">The <b>average</b> is what you taste; the <b>swing</b> is how much the temperature moves during '
+            f'one 27-second shot; the <b>shot-to-shot drift</b> ({drift:.1f} K here) shows whether the machine keeps up when shots '
+            f'come {p["iv"]:.0f} minutes apart. A steady machine has a small swing and a small drift.</div>', unsafe_allow_html=True)
 
 # ----------------------------------------------------------------------------
 # Charts
 # ----------------------------------------------------------------------------
-step(4, "Dig into the results")
+step(5, "Dig deeper", "compare designs, sweep tube sizes, read the report")
 tab_c, tab_w, tab_r, tab_m = st.tabs(["⚖️ Compare designs", "🧭 Geometry sweep", "📄 Report & parts", "🔬 The science"])
 
 with tab_c:
@@ -452,14 +670,14 @@ with tab_c:
     k = a.radio("Shot to compare", [1, 2, 3, 4], horizontal=True)
     f = go.Figure()
     f.add_hrect(y0=92, y1=95, fillcolor=GREEN, opacity=.12, line_width=0)
-    for (label, Ri), colr in zip(designs, [RED, COPPER, BLUE, "#e0a800", INK, "#b48ead"]):
+    for (label, Ri), colr in zip(designs, [RED, COPPER, BLUE, "#e0a800", GREEN, INK, "#b48ead"]):
         s = Ri.shots[k - 1]
         f.add_trace(go.Scatter(x=s.pts[:, 0], y=s.pts[:, 1], name=label, line=dict(color=colr, width=2.6)))
     f.update_layout(title=f"Shot {k} brew temperature", height=420, xaxis_title="Time into shot (s)",
                     yaxis_title=f"Brew temperature ({DEG})", margin=dict(t=50, b=10, l=10, r=10))
     st.plotly_chart(f, width="stretch")
     metric = b.selectbox("Bar chart", ["Ready (min)", "Idle (W)", "kWh/day", "Swing (K)", "Parts ($)"])
-    fb = go.Figure(go.Bar(x=[r["Design"] for r in rows], y=[r[metric] for r in rows], marker_color=[PINK, "#7fd8c3", SUN, "#7ec8ff", COPPER, "#b48ead"][:len(rows)], marker_line=dict(color=LINE, width=2.5)))
+    fb = go.Figure(go.Bar(x=[r["Design"] for r in rows], y=[r[metric] for r in rows], marker_color=[PINK, "#7fd8c3", SUN, "#7ec8ff", "#9be7d4", COPPER, "#b48ead"][:len(rows)], marker_line=dict(color=LINE, width=2.5)))
     fb.update_layout(title=metric, height=320, margin=dict(t=50, b=10, l=10, r=10))
     st.plotly_chart(fb, width="stretch")
 
@@ -537,7 +755,95 @@ with tab_r:
     d2.download_button("⬇ Time series (.csv)", ts.to_csv(index=False), file_name="hx_timeseries.csv", mime="text/csv", width="stretch")
 
 with tab_m:
-    st.markdown("""
+    T0s = hx.T0
+    g_ = R.g
+    Rs = hx.hx_resistances(p, g_, hx.MS)
+    Rtot = sum(Rs.values())
+    Cw = 0.7 * p["bv"] * hx.CP
+    warm_est = Cw * (p["ts"] - hx.TC) / p["P"] / 60
+    st.markdown("#### 🔥 Thermodynamics in your espresso machine")
+    st.markdown("Every number on this page comes from **the machine you're building right now**. Change a setting and watch them change.")
+
+    st.markdown("##### 1 · Heat always flows from hot to cold")
+    st.markdown(f"""
+Heat is energy on the move, and it always flows from something hotter to something colder. Your machine uses all three ways heat travels:
+- **Conduction:** through solid metal. Heat soaks through the {hx.MAT[p['mat']]['name'].lower()} wall of the heat-exchanger tube.
+- **Convection:** carried by moving fluid. Boiling water swirls heat onto the tube, and the **thermosiphon** carries hot water up to the group,
+  because hot water is less dense and rises while cool water sinks back. No pump needed.
+- **Radiation:** glowing heat. It's a small part of what the warm boiler loses to the room, so the model folds it into the skin-loss coefficient.
+""")
+    chain = [("⚡", "Heater", "electricity → heat"), ("🔥", "Boiler water", f"{p['ts']:.0f} °C, boiling"),
+             ("🟠", "Tube wall", "conduction"), ("💧", "Water in tube", "forced convection"),
+             ("🧱", "Brass group", "thermosiphon"), ("☕", "Your coffee", f"{R.shots[0].mean:.1f} °C")]
+    st.markdown('<div class="chain">' + '<span class="arr">→</span>'.join(
+        f'<div class="link"><div class="e">{e}</div><b>{t}</b><span>{x}</span></div>' for e, t, x in chain) + "</div>", unsafe_allow_html=True)
+
+    st.markdown("##### 2 · How fast does heat flow? Q = U·A·ΔT")
+    st.markdown(f"""
+The heat flow **Q** (in watts) depends on how good the path is at carrying heat (**U·A**) and how big the temperature difference **ΔT** is.
+Your HX tube has **U·A = {R.UA:.1f} W/K** at brew flow. So with the boiler at {p['ts']:.0f} °C and cold water at 20 °C (ΔT ≈ {p['ts'] - 20:.0f} K),
+the tube could pass about **{R.UA * (p['ts'] - 20):.0f} W** into the water, but only while the water is still cold. As the water warms up
+along the tube, ΔT shrinks and so does the flow of heat.
+
+Heat has to cross **three barriers in a row**, just like resistors in series: R<sub>total</sub> = R<sub>inside</sub> + R<sub>wall</sub> + R<sub>outside</sub>.
+""", unsafe_allow_html=True)
+    fr = go.Figure(go.Bar(x=[v / Rtot * 100 for v in Rs.values()], y=list(Rs.keys()), orientation="h",
+                          marker=dict(color=[BLUE, COPPER, RED], line=dict(color=LINE, width=2.5)),
+                          text=[f"{v / Rtot * 100:.0f}%" for v in Rs.values()], textposition="outside"))
+    fr.update_layout(height=230, margin=dict(t=10, b=10, l=10, r=40), xaxis=dict(title="share of the total resistance (%)", range=[0, 110]))
+    st.plotly_chart(fr, width="stretch", config={"displayModeBar": False})
+    st.caption(f"The biggest barrier is the one that controls the heat flow. The metal wall is only "
+               f"{list(Rs.values())[1] / Rtot * 100:.1f}% of the total, which is why switching from copper to stainless steel barely changes "
+               f"your coffee. To heat the water faster, you need more surface area (a longer tube) or better mixing inside it (a coil).")
+
+    st.markdown("##### 3 · Energy is conserved (the first law)")
+    Ein, Eloss, Ecof, Est = R.rec["E"][-1] / 1e3, R.rec["Eloss"][-1] / 1e3, R.rec["Ecof"][-1] / 1e3, R.rec["Est"][-1] / 1e3
+    Estore = Ein - Eloss - Ecof - Est
+    st.markdown(f"""
+Energy can't be created or destroyed, only moved or changed from one form to another. Over your machine's 45-minute morning:
+""")
+    st.latex(r"\underbrace{%.0f\,\text{kJ}}_{\text{electricity in}} = \underbrace{%.0f\,\text{kJ}}_{\text{stored as heat}} + "
+             r"\underbrace{%.0f\,\text{kJ}}_{\text{lost to the room}} + \underbrace{%.0f\,\text{kJ}}_{\text{coffee}} + "
+             r"\underbrace{%.0f\,\text{kJ}}_{\text{milk}}" % (Ein, Estore, Eloss, Ecof, Est))
+    st.markdown("Watch this happen live in the **🔥 Where the heat is going** panel under the machine.")
+
+    st.markdown("##### 4 · Heat capacity: why warm-up takes time")
+    st.markdown(f"""
+Heating something takes energy **Q = m·c·ΔT**. Water has a big specific heat capacity, **c = 4.19 kJ/(kg·K)**. Your boiler holds
+{0.7 * p['bv']:.2f} kg of water, so heating it from 20 °C to {p['ts']:.0f} °C takes about **{Cw * (p['ts'] - 20) / 1e3:.0f} kJ**. With a {p['P']:.0f} W
+heater, that's at least **{warm_est:.1f} minutes**, and longer in practice because heat also leaks out while it warms. The brass group is
+slower still: it only warms through the thermosiphon. That's why your machine is ready after **{R.ready / 60:.1f} minutes**.
+""")
+
+    st.markdown("##### 5 · Newton's law of cooling and insulation")
+    st.markdown(f"""
+A hot object loses heat in proportion to how much hotter it is than the room: **Q<sub>loss</sub> = U·A·(T − T<sub>room</sub>)**. Your bare boiler
+skin would lose heat with U ≈ 12 W/(m²·K). Insulation adds a big extra resistance, so U drops. Your boiler's U is
+**{hx.u_boil(p):.2f} W/(m²·K)** over {g_['Ab'] * 1e4:.0f} cm², which comes to **{R.lossBoil:.0f} W** at full temperature. Add the group, and your
+machine loses **{R.idleW:.0f} W** while idling.
+
+Because the loss shrinks as the machine cools, an insulated boiler cools *slowly*. That's great for saving energy, but it means
+eco standby needs long quiet gaps to make a difference.
+""", unsafe_allow_html=True)
+
+    st.markdown("##### 6 · Why a hot boiler has pressure")
+    Ts_ = np.arange(95, 131)
+    fp = go.Figure()
+    fp.add_trace(go.Scatter(x=Ts_, y=[max(0, hx.gauge_bar(T)) for T in Ts_], line=dict(color=RED, width=3), hoverinfo="skip"))
+    fp.add_trace(go.Scatter(x=[p["ts"]], y=[R.bar], mode="markers", marker=dict(size=14, color=PINK, line=dict(color=LINE, width=2.5)),
+                            hovertemplate="your boiler: %{x} °C → %{y:.2f} bar<extra></extra>"))
+    fp.update_layout(height=260, margin=dict(t=10, b=10, l=10, r=10), showlegend=False,
+                     xaxis_title="Boiler temperature (°C)", yaxis_title="Pressure (bar above air)")
+    c1, c2 = st.columns([1.2, 1])
+    c1.plotly_chart(fp, width="stretch", config={"displayModeBar": False})
+    c2.markdown(f"""
+Water boils at 100 °C only at normal air pressure. In a **sealed** boiler, the steam has nowhere to go, so the pressure climbs as the
+temperature rises. The two are locked together on the **saturation curve**. Your boiler at {p['ts']:.0f} °C sits at
+**{R.bar:.2f} bar**. That pressure is what pushes steam out of the milk wand, and it's what a **pressurestat** measures to control the heater.
+""")
+
+    with st.expander("📐 The model's equations (for the report)"):
+        st.markdown("""
 #### What is being modelled
 In a heat-exchanger (HX) machine one boiler is held above 100 °C for steam. Brew water never sits in that
 boiler: fresh cold water is pushed through a copper tube that runs *through* the boiler, picks up heat on the
@@ -546,26 +852,26 @@ idle. The model follows every part of that path in 0.5 s steps.
 
 **Steam boiler** – one lumped temperature for the water and shell:
 """)
-    st.latex(r"C_b\,\frac{dT_b}{dt} = Q_{heater} - UA_{skin}\,(T_b - T_{room}) - Q_{HX} - Q_{steam}")
-    st.markdown("""
+        st.latex(r"C_b\,\frac{dT_b}{dt} = Q_{heater} - UA_{skin}\,(T_b - T_{room}) - Q_{HX} - Q_{steam}")
+        st.markdown("""
 The heater is switched by a bimetal thermostat (6 K hysteresis, 25 s sensor lag), a pressurestat (3 K, 4 s) or a
 PID controller with an SSR (2 s lag, conditional integration). Insulation adds a conduction resistance to the
 skin loss coefficient (12 W/m²K bare).
 
 **HX tube** – 8 plug-flow segments. Each segment relaxes exactly towards its equilibrium temperature:
 """)
-    st.latex(r"T_{eq} = \frac{ua\,T_b + \dot m c_p\,T_{up}}{ua + \dot m c_p},\qquad T_i^{\,n+1} = T_{eq} + (T_i^{\,n} - T_{eq})\,e^{-\Delta t (ua + \dot m c_p)/C_{seg}}")
-    st.markdown("The overall conductance combines three resistances in series — inside convection, tube wall, and boiling on the outside:")
-    st.latex(r"\frac{1}{UA} = \frac{1}{h_i \pi d_i L} + \frac{\ln(d_o/d_i)}{2\pi k L} + \frac{1}{h_o \pi d_o L}")
-    st.markdown("""
+        st.latex(r"T_{eq} = \frac{ua\,T_b + \dot m c_p\,T_{up}}{ua + \dot m c_p},\qquad T_i^{\,n+1} = T_{eq} + (T_i^{\,n} - T_{eq})\,e^{-\Delta t (ua + \dot m c_p)/C_{seg}}")
+        st.markdown("The overall conductance combines three resistances in series — inside convection, tube wall, and boiling on the outside:")
+        st.latex(r"\frac{1}{UA} = \frac{1}{h_i \pi d_i L} + \frac{\ln(d_o/d_i)}{2\pi k L} + \frac{1}{h_o \pi d_o L}")
+        st.markdown("""
 Inside, Nu = 4.36 for laminar flow and the Gnielinski correlation above Re = 2300 (blended to 4000). A helical coil
 gets a Dean-number enhancement, a serpentine gets 15 % for its bends, and fins multiply the outside coefficient
 by 2.125 (area × 2.5 at 85 % fin efficiency).
 
 **Thermosiphon loop** – buoyancy-driven flow between the HX outlet and the group:
 """)
-    st.latex(r"\dot m_{ts} = 1.8\times10^{-4}\; d_r^{\,2}\,\sqrt{\max(T_{HX,out} - T_g,\;0)}")
-    st.markdown("""
+        st.latex(r"\dot m_{ts} = 1.8\times10^{-4}\; d_r^{\,2}\,\sqrt{\max(T_{HX,out} - T_g,\;0)}")
+        st.markdown("""
 **Group** – a brass lump plus a well-mixed water chamber. The hybrid option adds a cold mixing valve and a trim heater
 with a 0.6 s response that pull brew water towards the target.
 
@@ -584,3 +890,18 @@ captures 60 % of the skin loss during a shot.
 Lumped temperatures (no stratification), a fixed 2 g/s shot, steam modelled as a 1.2 kW draw, and rough parts prices.
 The results are best used for comparing designs rather than as absolute predictions.
 """)
+        st.markdown("""
+**Energy-saving standby** – after 2 min idle the setpoint drops by ΔT<sub>eco</sub>; a smart wake restores it before the rush.
+For the daily energy, shots come in rushes of four. Over each quiet gap of length *t<sub>gap</sub>* the machine starts and ends hot, so
+the heater must replace exactly the heat lost (first law). While switched off, the machine cools by Newton's law of cooling:
+""", unsafe_allow_html=True)
+        st.latex(r"T(t) - T_{room} = (T_s - T_{room})\,e^{-t/\tau},\qquad \tau = \frac{C_{boiler} + C_{group}}{UA_{idle}}")
+        st.markdown("""
+so the heat lost in a standby period is the stored heat released, *C·[T<sub>s</sub> − T(t)]*, plus the holding loss once it reaches
+the standby temperature.
+
+**Self-cleaning flush** – 4 s at 2 g/s through the group after each shot; its heat leaves with the water.
+
+**Energy bookkeeping** – every step the model adds up heater energy in, heat lost to the room, heat carried out in the coffee
+and heat carried out as steam. What's left is stored in the hot water and metal, which checks the first law.
+""", unsafe_allow_html=True)

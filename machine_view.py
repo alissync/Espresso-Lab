@@ -82,6 +82,22 @@ def _r(a, nd=2):
     return np.round(np.asarray(a, float), nd).tolist()
 
 
+def _standby(R: hx.Result) -> list:
+    """Eco standby windows in the session: before the morning rush, and after the last shot."""
+    if not R.p.get("eco"):
+        return []
+    out = [list(R.standby)] if R.standby else []
+    out.append([float(R.at[-1]) + hx.SHOT + 50 + 120, hx.TEND])
+    return out
+
+
+def _tin(p: dict) -> float:
+    """Water temperature entering the HX during a shot (heat recovery warms it)."""
+    if p["rec"] == "drain":
+        return hx.TC + p["eps"] * 0.5 * (85 - hx.TC)
+    return hx.TC
+
+
 def payload(R: hx.Result) -> dict:
     p, rec = R.p, R.rec
     pts = tube_points(R)
@@ -96,12 +112,17 @@ def payload(R: hx.Result) -> dict:
     return dict(
         t=_r(rec["t"], 1), Tb=_r(rec["Tb"]), Tg=_r(rec["Tg"]), hx=_r(rec["hx"]),
         brew=_r(brew), Qh=_r(rec["Qh"], 0), Qt=_r(rec["Qt"], 0), E=_r(rec["E"] / 3.6e6, 4),
+        Ploss=_r(rec["Ploss"], 0), Pcof=_r(rec["Pcof"], 0), Pst=_r(rec["Pst"], 0), Qhx=_r(rec["Qhx"], 0),
+        Ein=_r(rec["E"] / 1e3, 1), Eloss=_r(rec["Eloss"] / 1e3, 1), Ecof=_r(rec["Ecof"] / 1e3, 1), Est=_r(rec["Est"] / 1e3, 1),
+        standby=_standby(R), flush=[[float(a) + hx.SHOT + 2, float(a) + hx.SHOT + 6] for a in R.at] if p.get("clean") else [],
+        tin=_tin(p),
         seg=np.round(rec["seg"], 1).tolist(),
         at=[float(a) for a in R.at], shot=hx.SHOT, ready=R.ready, tend=hx.TEND,
         tube=_r(pts, 1), segs=[_r(s, 1) for s in segs], fins=fins,
         p=dict(geo=p["geo"], mat=p["mat"], bm=p["bm"], ins=p["ins"], it=p["it"], ctrl=p["ctrl"],
                gic=p["gic"], trim=bool(p["trim"]), rec=p["rec"], steam=bool(p["steam"]),
-               d=p["d"], P=p["P"], pt=p["pt"], ts=p["ts"], tt=p["tt"]),
+               d=p["d"], P=p["P"], pt=p["pt"], ts=p["ts"], tt=p["tt"], eco=bool(p.get("eco")),
+               eco_drop=p.get("eco_drop", 20), screen=bool(p.get("screen")), clean=bool(p.get("clean")), bv=p["bv"]),
         ctrlName=hx.CTRL[p["ctrl"]]["name"],
     )
 

@@ -69,6 +69,16 @@ select{background:#fff;color:var(--ink);border:3px solid var(--out);border-radiu
 .lg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .lg i{width:14px;height:4px;border-radius:2px;background:var(--c)}
 .lg i.dot{width:9px;height:9px;border-radius:50%}
+.narr{display:flex;gap:12px;align-items:flex-start;background:#fff;border:3px solid var(--out);border-radius:18px;box-shadow:0 4px 0 var(--out);padding:9px 14px;margin:0 0 12px;min-height:72px}
+.narr .ni{font-size:30px;line-height:1.1}.narr b{display:block;font-size:16px}.narr span{font-size:14px;line-height:1.4;color:var(--ink)}
+.flow{grid-column:1/-1}
+.flow svg{border:0;box-shadow:none;border-radius:0}
+.ledger{display:flex;height:22px;border:2.5px solid var(--out);border-radius:11px;overflow:hidden;margin:6px 0 4px}
+.ledger div{height:100%;transition:width .15s}
+.ltext{font-size:13px;line-height:1.45}
+details.ex{margin-top:6px;font-size:13px;line-height:1.45;background:#fff4ea;border-radius:12px;padding:6px 10px}
+details.ex summary{cursor:pointer;font-weight:600;color:#e0577f}
+details.ex p{margin:6px 0 2px}
 .livehead{display:flex;align-items:center;gap:10px;margin-top:22px;font-weight:700;font-size:18px}
 .livehead .pill{font-size:12px;font-weight:600;background:#ffd1dc;border:2.5px solid var(--out);border-radius:999px;padding:2px 9px}
 </style>
@@ -85,10 +95,11 @@ select{background:#fff;color:var(--ink);border:3px solid var(--out);border-radiu
       <div class="rd"><span><i id="cH"></i>Heater</span><b id="rH">–</b></div>
     </div>
     <div class="seg" role="group" aria-label="Colours">
-      <button id="mT" class="on">Thermal</button><button id="mN">Natural</button>
+      <button id="mT" class="on">Thermal</button><button id="mN">Natural</button><button id="mG">Glass</button>
     </div>
   </div>
 
+  <div class="narr" aria-live="polite"><span class="ni" id="nIcon">🔌</span><div><b id="nTitle">Switched on</b><span id="nText"></span></div></div>
   <svg id="m" viewBox="0 0 1200 640" role="img" aria-label="Cartoon cutaway of the espresso machine">
     <defs>
       <pattern id="dots" width="44" height="44" patternUnits="userSpaceOnUse"><rect width="44" height="44" fill="#ffefe2"/><circle cx="11" cy="11" r="5" fill="#ffd8c6"/><circle cx="33" cy="33" r="5" fill="#ffd8c6"/></pattern>
@@ -115,15 +126,34 @@ select{background:#fff;color:var(--ink);border:3px solid var(--out);border-radiu
 
     <!-- machine body -->
     <rect x="120" y="548" width="70" height="20" rx="8" fill="#4a2c2a"/><rect x="1010" y="548" width="70" height="20" rx="8" fill="#4a2c2a"/>
-    <rect x="52" y="76" width="1096" height="484" rx="48" fill="url(#bodyG)" stroke="#4a2c2a" stroke-width="6" filter="url(#flat)"/>
-    <g clip-path="url(#bodyClip)"><rect x="52" y="506" width="1096" height="60" fill="#5fbfa9"/><path d="M52 506 H1148" stroke="#4a2c2a" stroke-width="4"/></g>
+    <rect id="bodyRect" x="52" y="76" width="1096" height="484" rx="48" fill="url(#bodyG)" stroke="#4a2c2a" stroke-width="6" filter="url(#flat)"/>
+    <g id="bodyBand" clip-path="url(#bodyClip)"><rect x="52" y="506" width="1096" height="60" fill="#5fbfa9"/><path d="M52 506 H1148" stroke="#4a2c2a" stroke-width="4"/></g>
     <ellipse cx="200" cy="96" rx="110" ry="10" fill="#fff" opacity=".45"/>
     <g fill="#fff" class="tw"><path d="M1130 470 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4z"/></g>
     <g fill="#fff" class="tw" style="animation-delay:-1.1s"><path d="M70 470 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z"/></g>
     <!-- window into the machine -->
-    <rect x="84" y="96" width="690" height="368" rx="34" fill="#fff8f0" stroke="#4a2c2a" stroke-width="5"/>
+    <rect id="panelRect" x="84" y="96" width="690" height="368" rx="34" fill="#fff8f0" stroke="#4a2c2a" stroke-width="5"/>
     <rect x="96" y="108" width="666" height="344" rx="26" fill="none" stroke="#ffc2d3" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>
 
+    <g id="glassFx" style="display:none" pointer-events="none">
+      <path d="M120 90 L220 90 L130 300 L70 300 Z" fill="#fff" opacity=".25"/><path d="M260 90 L300 90 L190 340 L170 340 Z" fill="#fff" opacity=".18"/>
+      <path d="M980 90 L1060 90 L960 330 L900 330 Z" fill="#fff" opacity=".2"/>
+    </g>
+    <g id="hidden" style="display:none">
+      <path d="M422 490 V470 H40" stroke="#4a2c2a" stroke-width="12" fill="none" stroke-linejoin="round"/>
+      <path d="M422 490 V470 H40" stroke="#bfe9ff" stroke-width="5" fill="none" stroke-linejoin="round"/>
+      <rect x="286" y="478" width="96" height="70" rx="12" fill="rgba(191,233,255,.45)" stroke="#4a2c2a" stroke-width="3.5"/>
+      <rect x="290" y="500" width="88" height="44" rx="8" fill="#7ec8ff" opacity=".7"/>
+      <text x="334" y="496" text-anchor="middle" class="lab" style="font-size:12px">Water tank</text>
+      <path d="M382 515 H396" stroke="#4a2c2a" stroke-width="8"/>
+      <rect x="394" y="490" width="58" height="40" rx="10" fill="#dfe8ee" stroke="#4a2c2a" stroke-width="3.5"/>
+      <path d="M404 500 v20 M414 500 v20 M424 500 v20 M434 500 v20 M444 500 v20" stroke="#f2a46b" stroke-width="3"/>
+      <text x="423" y="544" text-anchor="middle" class="lab" style="font-size:12px">Pump</text>
+      <rect x="466" y="482" width="70" height="40" rx="6" fill="#3fae8c" stroke="#4a2c2a" stroke-width="3"/>
+      <rect x="478" y="492" width="16" height="12" fill="#4a2c2a"/><rect x="502" y="492" width="22" height="12" fill="#4a2c2a"/>
+      <text x="501" y="540" text-anchor="middle" class="lab" style="font-size:12px">Controller</text>
+      <path d="M500 482 C500 440 330 420 330 400" stroke="#ff7aa2" stroke-width="2.5" stroke-dasharray="4 4" fill="none"/>
+    </g>
     <g id="back"></g>
     <g id="ins"></g>
     <!-- boiler -->
@@ -211,6 +241,10 @@ select{background:#fff;color:var(--ink);border:3px solid var(--out);border-radiu
       <path id="sm1d" d="M945 464 L945 522" stroke="#c98a55" stroke-width="2.5" stroke-dasharray="4 8" stroke-linecap="round"/>
       <path id="sm2d" d="M965 464 L965 522" stroke="#c98a55" stroke-width="2.5" stroke-dasharray="4 8" stroke-linecap="round"/>
     </g>
+    <g id="rinse" opacity="0">
+      <path id="rn1" d="M945 464 L945 570" stroke="#7ec8ff" stroke-width="6" stroke-dasharray="6 6" stroke-linecap="round"/>
+      <path id="rn2" d="M965 464 L965 570" stroke="#7ec8ff" stroke-width="6" stroke-dasharray="6 6" stroke-linecap="round"/>
+    </g>
     <!-- cup -->
     <ellipse cx="955" cy="560" rx="66" ry="11" fill="#fff" stroke="#4a2c2a" stroke-width="5"/>
     <path d="M993 512 q30 0 26 22 q-4 16 -28 12" stroke="#4a2c2a" stroke-width="14" fill="none" stroke-linecap="round"/>
@@ -228,6 +262,12 @@ select{background:#fff;color:var(--ink);border:3px solid var(--out);border-radiu
     </g>
     <!-- drip tray -->
     <rect x="862" y="570" width="236" height="20" rx="8" fill="url(#metal)" stroke="#4a2c2a" stroke-width="5"/>
+    <g id="scr" style="display:none">
+      <rect x="536" y="476" width="204" height="66" rx="12" fill="#1d2b33" stroke="#4a2c2a" stroke-width="4"/>
+      <rect x="544" y="484" width="188" height="50" rx="7" fill="#22343e"/>
+      <text id="scr1" x="638" y="504" text-anchor="middle" style="font:600 15px Fredoka,system-ui,sans-serif;fill:#7fe0c8">--.- °C · -.-- bar</text>
+      <text id="scr2" x="638" y="525" text-anchor="middle" style="font:600 13px Fredoka,system-ui,sans-serif;fill:#ffd86b">⚡ 0.00 kWh</text>
+    </g>
     <!-- feedback badge -->
     <g id="badge" opacity="0" transform="translate(1072 470)">
       <g id="badgeInner">
@@ -250,7 +290,7 @@ select{background:#fff;color:var(--ink);border:3px solid var(--out);border-radiu
     <g class="tag" id="tagHeat"><rect x="402" y="428" width="92" height="30" rx="15"/><text x="448" y="448" text-anchor="middle">Heater</text></g>
     <g class="tag"><rect x="1032" y="282" width="98" height="30" rx="15"/><text x="1081" y="302" text-anchor="middle">E61 group</text></g>
     <g class="tag" id="tagSiph"><rect x="600" y="58" width="152" height="30" rx="15"/><text x="676" y="78" text-anchor="middle">Thermosiphon loop</text></g>
-    <g class="tag"><rect x="656" y="500" width="94" height="30" rx="15"/><text x="703" y="520" text-anchor="middle">Milk wand</text></g>
+    <g class="tag"><rect x="646" y="424" width="94" height="30" rx="15"/><text x="693" y="444" text-anchor="middle">Milk wand</text></g>
   </svg>
 
   <div class="legend"><span id="legLab">Colours show temperature</span><span>20 °C</span><span class="bar"></span><span>125 °C</span></div>
@@ -266,21 +306,53 @@ select{background:#fff;color:var(--ink);border:3px solid var(--out);border-radiu
   <div class="jumps" id="jumps"></div>
   <div class="livehead">📈 Live charts <span class="pill">follow the ▶ Play button</span></div>
   <div class="charts">
+    <div class="cc flow"><div class="ct">🔥 Where the heat is going right now <small>power in watts (1 W = 1 joule every second)</small></div>
+      <svg viewBox="0 0 900 230" id="flowSvg" style="width:100%;height:auto;display:block"></svg>
+      <div class="ledger" id="ledger"></div>
+      <div class="ltext" id="ltext"></div>
+      <details class="ex"><summary>What am I looking at?</summary>
+        <p>The <b>first law of thermodynamics</b> says energy is never created or destroyed. All the electrical energy the heater puts in
+        has to go somewhere: into the <b>coffee</b>, into the <b>milk</b> as steam, out through the machine's skin into the <b>room</b>, or it
+        stays <b>stored</b> as heat in the hot water and metal. The arrows show where it's flowing at this moment; the thicker the arrow, the more watts.</p>
+        <p>Heat always flows from hot to cold. The bigger the temperature difference and the better the conductor, the faster it flows:
+        <i>Q = U·A·ΔT</i>. That's why insulation (a small U) shrinks the arrow to the room, and copper (a big U) makes the tube good at heating the coffee water.</p>
+      </details></div>
     <div class="cc"><div class="ct">Temperatures over the morning <small id="c1now"></small></div>
       <div class="cv"><canvas id="c1"></canvas></div>
       <div class="lg"><span><i style="--c:#ff5e6c"></i>Boiler</span><span><i style="--c:#e0a800"></i>HX outlet</span>
         <span><i style="--c:#f2a46b"></i>Group</span><span><i class="dot" style="--c:#3d9be0"></i>Brew water</span>
-        <span><i style="--c:#bfe9ff;height:10px"></i>Shots</span></div></div>
+        <span><i style="--c:#bfe9ff;height:10px"></i>Shots</span></div>
+      <details class="ex"><summary>What am I looking at?</summary>
+        <p><b>Red:</b> the steam boiler. It climbs while the heater is on, then saw-tooths as the controller switches the heater on and off.
+        <b>Dashed yellow:</b> water leaving the HX tube. <b>Orange:</b> the brass group. It rises slowly because brass stores a lot of heat
+        and only warms through the thermosiphon. <b>Blue dots:</b> the brew water during each shot.</p>
+        <p><b>Why it changes:</b> a higher boiler temperature lifts every line; insulation stretches out the saw-tooth; a lighter group makes the
+        orange line rise faster; eco standby makes the red line dip while the café is quiet.</p></details></div>
     <div class="cc"><div class="ct">Brew temperature through each shot <small id="c2now"></small></div>
       <div class="cv"><canvas id="c2"></canvas></div>
-      <div class="lg" id="c2lg"></div></div>
+      <div class="lg" id="c2lg"></div>
+      <details class="ex"><summary>What am I looking at?</summary>
+        <p>Each line is one 27-second shot. The perfect shot is a flat line inside the green band. A line that starts high and sinks means
+        the hot water stored in the tube ran out and cooler, freshly heated water followed it.</p>
+        <p><b>Why it changes:</b> a wider tube or a hotter boiler lifts the line; a trim stage flattens it; shots close together let the
+        machine cool, so later shots sit lower.</p></details></div>
     <div class="cc"><div class="ct">Heat-exchanger tube <small>inlet at the bottom</small></div>
       <div class="cv"><canvas id="c3"></canvas></div>
-      <div class="lg"><span>Each row is one of the 8 tube segments; colour = water temperature.</span></div></div>
+      <div class="lg"><span>Each row is one of the 8 tube segments; colour = water temperature.</span></div>
+      <details class="ex"><summary>What am I looking at?</summary>
+        <p>The copper tube runs through the boiler. We split it into 8 pieces from the inlet (bottom row) to the outlet (top row).
+        Between shots the water sits still and soaks up heat until it's as hot as the boiler. During a shot, cold water rushes in at the
+        bottom. The blue streak shows it heating up as it travels up the tube.</p>
+        <p><b>Why it changes:</b> a longer tube or a better conductor like copper heats the water more before it leaves. A wider tube
+        holds more stored hot water.</p></details></div>
     <div class="cc"><div class="ct">Heater power and energy used <small id="c4now"></small></div>
       <div class="cv"><canvas id="c4"></canvas></div>
       <div class="lg"><span><i style="--c:#ff7a45;height:10px"></i>Boiler heater (W)</span><span><i style="--c:#b48ead"></i>Energy used (kWh)</span>
-        <span id="c4trim" style="display:none"><i style="--c:#e0a800"></i>Trim heater (W)</span></div></div>
+        <span id="c4trim" style="display:none"><i style="--c:#e0a800"></i>Trim heater (W)</span></div>
+      <details class="ex"><summary>What am I looking at?</summary>
+        <p>The orange blocks are the heater switched on: one long block while the machine warms up, then short bursts that replace the heat
+        leaking into the room, and longer bursts after each shot and milk steaming. The purple line adds up all the electrical energy used.</p>
+        <p><b>Why it changes:</b> insulation makes the bursts rarer; eco standby leaves long gaps; a smaller heater needs longer bursts.</p></details></div>
   </div>
 </div>
 
@@ -403,7 +475,38 @@ if (P.geo === "serp") $("face").setAttribute("transform", "translate(0,0)");
     c.style.setProperty("--dl", (-i * .21) + "s"); c.style.setProperty("--dx", ((i % 4) - 1.5) * 16 + "px"); } }
 
 // ---------- dynamic ----------
-let thermal = true;
+let thermal = true, glass = false;
+const inWin = (t, wins) => wins.some(w => t >= w[0] && t < w[1]);
+const standbyAt = (t) => P.eco && inWin(t, D.standby);
+const flushAt = (t) => P.clean && inWin(t, D.flush);
+const wakingAt = (t) => P.eco && D.standby.length && t >= D.standby[0][1] && t < D.at[0];
+if (P.screen) $("scr").style.display = "";
+const CTRLW = { th: "a bimetal thermostat", ps: "a pressurestat", pid: "a PID controller" }[P.ctrl];
+function narrate(t, s, k, shot, steam, stby, flush) {
+  const bar = Math.max(0, (psat(s.Tb) - 101.325) / 100), W = (x) => Math.round(x) + " W";
+  const i = clamp(Math.round(t / DT), 0, N - 1), loss = D.Ploss[i];
+  if (shot) {
+    const tr = P.trim ? ` At the group, the trim stage nudges it towards ${P.tt} °C.` : "";
+    return ["☕", `Pulling shot ${k + 1}`, `Cold water (${D.tin.toFixed(0)} °C) is pushed through the copper tube inside the boiler. Heat flows from the
+      ${s.Tb.toFixed(0)} °C boiler through the copper wall into the water: Q = U·A·ΔT, about ${W(D.Qhx[i])} right now. The water then passes through
+      the hot brass group and comes out at ${s.brew.toFixed(1)} °C.${tr}`];
+  }
+  if (flush) return ["🫧", "Self-cleaning rinse", "A short burst of hot water rinses coffee oils out of the group into the drip tray. It carries a little heat away, which the heater will replace."];
+  if (steam) return ["☁️", "Steaming milk", `Steam carries about 1200 W out of the boiler into the milk. The heater can't keep up, so the boiler cools
+      to ${s.Tb.toFixed(0)} °C (${bar.toFixed(2)} bar). The water's stored heat makes up the difference.`];
+  if (stby) return ["🌙", "Standby: saving energy", `Nobody's using the machine, so the setpoint drops by ${P.eco_drop} °C and the heater rests. The boiler
+      (${s.Tb.toFixed(0)} °C) slowly cools. The cooler it gets, the slower heat leaks out (Newton's law of cooling): ${W(loss)} right now.`];
+  if (wakingAt(t) && t < D.at[0]) return ["⏰", "Smart wake", `The machine knows the morning rush is coming, so it's reheating to ${P.ts} °C in time for the first shot.`];
+  if (t < 4 && s.Tb < 22) return ["🔌", "Switched on", `The machine starts at room temperature. The ${P.P} W heater begins turning electrical energy into heat in the boiler water.`];
+  if (s.Tb < P.ts - 2 && t < D.ready) return ["🔥", "Heating the boiler", `The ${P.P} W element heats the water. Water needs 4.19 kJ for every kilogram and °C, so this
+      takes a while. The boiler is now ${s.Tb.toFixed(0)} °C. It's sealed, so above 100 °C the water can't boil away: the pressure rises instead (${bar.toFixed(2)} bar).`];
+  if (t < D.ready) return ["♨️", "Warming the group", `The boiler is hot, but the heavy brass group (${s.Tg.toFixed(0)} °C) is still warming. Hot water rises
+      from the heat exchanger to the group and cooler water sinks back: that's the thermosiphon, natural convection with no pump.`];
+  if (t > D.at[3] + D.shot + 50) return ["🧽", "Recovering", `All four shots are done. ${CTRLW[0].toUpperCase() + CTRLW.slice(1)} tops the boiler back up while heat leaks into the room at ${W(loss)}.`];
+  return ["✨", "Ready and idling", `The machine is hot and waiting. Using ${CTRLW}, the heater only clicks on to replace heat leaking into the room:
+      ${W(loss)} right now.${D.at[0] > t ? " First shot at " + fmt(D.at[0]) + "." : ""}`];
+}
+let lastNarr = "";
 function sample(t) {
   const f = clamp(t / DT, 0, N - 1), i = Math.floor(f), j = Math.min(N - 1, i + 1), a = f - i;
   const L = (k) => D[k][i] + (D[k][j] - D[k][i]) * a, bi = D.brew[i], bj = D.brew[j];
@@ -447,7 +550,8 @@ function draw(t, dtReal) {
   $("led").setAttribute("fill", heat > 0 ? "#ff7a45" : "#e8d9d2"); $("led").setAttribute("filter", heat > 0 ? "url(#glow)" : "");
   const pt = $("pidTxt"); if (pt) pt.textContent = s.Tb.toFixed(1);
   // boiler mood
-  const mood = s.Tb < 60 ? "sleepy" : shot ? "shot" : steam ? "steam" : t < D.ready ? "warm" : "happy";
+  const stby = standbyAt(t), flush = flushAt(t);
+  const mood = (s.Tb < 60 || stby) ? "sleepy" : shot ? "shot" : steam ? "steam" : t < D.ready ? "warm" : "happy";
   if (mood !== lastMood) { lastMood = mood;
     show("eOpen", mood === "warm" || mood === "happy"); show("eClosed", mood === "sleepy"); show("eHappy", mood === "shot"); show("eSquint", mood === "steam");
     show("mSmile", mood === "happy"); show("mBig", mood === "shot"); show("mO", mood === "warm"); show("mFlat", mood === "sleepy"); show("mWavy", mood === "steam");
@@ -460,6 +564,13 @@ function draw(t, dtReal) {
   $("streams").setAttribute("opacity", shot ? 1 : 0);
   ["sm1d", "sm2d"].forEach(id => $(id).style.strokeDashoffset = -flowPhase * 1.4);
   $("plume").setAttribute("opacity", steam ? 1 : 0);
+  $("rinse").setAttribute("opacity", flush ? 1 : 0);
+  ["rn1", "rn2"].forEach(id => $(id).style.strokeDashoffset = -flowPhase * 1.4);
+  if (P.screen) { $("scr1").textContent = `${s.Tb.toFixed(1)} °C · ${bar.toFixed(2)} bar`;
+    const i0 = clamp(Math.round(t / DT), 0, N - 1);
+    $("scr2").textContent = `⚡ ${D.E[i0].toFixed(2)} kWh · ${stby ? "🌙 STANDBY" : P.eco ? "🌿 ECO" : (s.Qh > 0 ? "heating" : "ready")}`; }
+  const nr = narrate(t, s, k, shot, steam, stby, flush), nkey = nr.join("|");
+  if (nkey !== lastNarr) { lastNarr = nkey; $("nIcon").textContent = nr[0]; $("nTitle").textContent = nr[1]; $("nText").textContent = nr[2].replace(/\s+/g, " "); }
   // shot feedback
   let b = ""; if (shot && t - D.at[k] > 2) b = s.brew > 95 ? "hot" : s.brew < 92 ? "cool" : "perfect";
   if (b !== lastBadge) { lastBadge = b; const g = $("badge");
@@ -471,6 +582,7 @@ function draw(t, dtReal) {
   $("clock").textContent = fmt(t);
   const ph = $("phase");
   const PH = shot ? [`☕ Shot ${k + 1} · ${Math.floor(t - D.at[k])} s`, "#bfe9ff"] : steam ? ["☁️ Steaming milk", "#fff"]
+           : flush ? ["🫧 Self-cleaning", "#bfe9ff"] : stby ? ["🌙 Standby", "#e6e0ff"]
            : s.Tb < 60 ? ["😴 Waking up", "#ffd1dc"] : t < D.ready ? ["🔥 Warming up", "#ffe1a8"] : ["✨ Ready!", "#c9f2e4"];
   ph.textContent = PH[0]; ph.style.background = PH[1];
   const R = (v, c, T, txt) => { $(v).textContent = txt; $(c).style.setProperty("--c", T === null ? "#e8d9d2" : tcol(T)); };
@@ -549,6 +661,7 @@ const heat = document.createElement("canvas"); heat.width = N; heat.height = 8;
 
 function drawCharts(t) {
   const i1 = idxAt(t);
+  drawFlow(t);
   // 1. temperatures
   { const [g, W, H] = prep(charts[0]), P = { l: 44, r: 14, t: 10, b: 40 };
     const [X, Y] = axes(g, W, H, P, [0, 45], [10, 135], [0, 5, 10, 15, 20, 25, 30, 35, 40, 45], [20, 40, 60, 80, 100, 120], "Time (min)", "°C");
@@ -608,6 +721,41 @@ function drawCharts(t) {
     $("c4now").textContent = `${D.Qh[i1] > 0 ? Math.round(D.Qh[i1]) + " W on" : "heater off"} · ${D.E[i1].toFixed(2)} kWh so far`; }
 }
 const P_trim = P.trim; if (P_trim) $("c4trim").style.display = "";
+const FLOWMAX = Math.max(P.P + (P.trim ? P.pt : 0), 1200);
+const LEDC = { stored: "#ffd86b", lost: "#ff9fb8", coffee: "#9a5a32", steam: "#bfe9ff" };
+function drawFlow(t) {
+  const i = clamp(Math.round(t / DT), 0, N - 1), s = sample(t);
+  const pin = D.Qh[i] + D.Qt[i], pc = D.Pcof[i], pl = D.Ploss[i], ps = D.Pst[i], store = pin - pc - pl - ps;
+  const w = (x) => x <= 0.5 ? 0 : 3 + 26 * Math.sqrt(Math.min(1, x / FLOWMAX));
+  const box = (x, y, bw, bh, fill, t1, t2) => `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="14" fill="${fill}" stroke="${OUT}" stroke-width="3"/>
+    <text x="${x + bw / 2}" y="${y + bh / 2 - 4}" text-anchor="middle" style="font:600 15px Fredoka,system-ui,sans-serif;fill:${OUT}">${t1}</text>
+    <text x="${x + bw / 2}" y="${y + bh / 2 + 16}" text-anchor="middle" style="font:500 13.5px Fredoka,system-ui,sans-serif;fill:#8c6a5e">${t2}</text>`;
+  const arrow = (x1, y1, x2, y2, ww, col) => ww <= 0 ? `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="#ead8cc" stroke-width="3" stroke-dasharray="4 6" fill="none"/>`
+    : `<path d="M${x1} ${y1} C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2 - 14} ${y2}" stroke="${col}" stroke-width="${ww}" fill="none" stroke-linecap="round" opacity=".9"/>
+       <path d="M${x2 - 16} ${y2 - ww / 2 - 6} L${x2} ${y2} L${x2 - 16} ${y2 + ww / 2 + 6} Z" fill="${col}" stroke="${OUT}" stroke-width="2"/>`;
+  const Wt = (x) => `${Math.round(Math.abs(x))} W`;
+  let svg = "";
+  svg += arrow(160, 115, 300, 115, w(pin), "#ff7a45");
+  svg += arrow(480, 100, 640, 45, w(pc), "#9a5a32");
+  svg += arrow(480, 115, 640, 120, w(pl), "#ff9fb8");
+  svg += arrow(480, 130, 640, 195, w(ps), "#7ec8ff");
+  svg += box(20, 85, 140, 60, "#ffe1a8", "⚡ Heater", pin > 0.5 ? Wt(pin) + " in" : "off");
+  svg += box(300, 70, 180, 90, css(mix(tc(s.Tb), [255, 255, 255], .45)), "🔥 Boiler + group", `${s.Tb.toFixed(0)} °C / ${s.Tg.toFixed(0)} °C`);
+  svg += `<text x="390" y="186" text-anchor="middle" style="font:600 13.5px Fredoka,system-ui,sans-serif;fill:${store >= 0 ? "#3fae8c" : "#e0577f"}">${store >= 0 ? "📦 storing " + Wt(store) : "📤 releasing " + Wt(store)}</text>`;
+  svg += `<text x="390" y="204" text-anchor="middle" style="font:500 12px Fredoka,system-ui,sans-serif;fill:#8c6a5e">${store >= 0 ? "heating up the water and metal" : "stored heat covering the shortfall"}</text>`;
+  svg += box(640, 15, 230, 60, pc > 0.5 ? "#f3d9c4" : "#fff", "☕ Into the coffee", pc > 0.5 ? Wt(pc) : "no shot right now");
+  svg += box(640, 90, 230, 60, "#ffe0e8", "🏠 Lost to the room", Wt(pl) + (P.ins === "none" ? " · no insulation" : ""));
+  svg += box(640, 165, 230, 60, ps > 0.5 ? "#dff3ff" : "#fff", "☁️ Steam into the milk", ps > 0.5 ? Wt(ps) : "not steaming");
+  $("flowSvg").innerHTML = svg;
+  // ledger: energy since switch-on
+  const Ein = D.Ein[i], lost = D.Eloss[i], cof = D.Ecof[i], st = D.Est[i], stored = Math.max(0, Ein - lost - cof - st);
+  const tot = Math.max(1, stored + lost + cof + st), pct = (x) => (100 * x / tot).toFixed(1) + "%";
+  $("ledger").innerHTML = [["stored", stored], ["lost", lost], ["coffee", cof], ["steam", st]]
+    .map(([k, v]) => `<div style="width:${pct(v)};background:${LEDC[k]}"></div>`).join("");
+  $("ltext").innerHTML = `<b>Since switch-on:</b> ${Ein.toFixed(0)} kJ of electricity in = <span style="color:#b8860b">${stored.toFixed(0)} kJ stored</span> as heat in the hot water and metal
+    + <span style="color:#e0577f">${lost.toFixed(0)} kJ lost</span> to the room + <span style="color:#7a4426">${cof.toFixed(0)} kJ</span> into the coffee
+    + <span style="color:#3d9be0">${st.toFixed(0)} kJ</span> into the milk. Energy is conserved.`;
+}
 
 // ---------- playback ----------
 let T = clamp(D.start, 0, D.tend), playing = false, last = 0;
@@ -628,8 +776,18 @@ const seek = (e) => { const r = track.getBoundingClientRect(); T = clamp((e.clie
 track.addEventListener("pointerdown", (e) => { dragging = true; track.setPointerCapture(e.pointerId); seek(e); });
 track.addEventListener("pointermove", (e) => { if (dragging) seek(e); });
 track.addEventListener("pointerup", () => { dragging = false; });
-$("mT").onclick = () => { thermal = true; $("mT").classList.add("on"); $("mN").classList.remove("on"); $("legLab").textContent = "Colours show temperature"; };
-$("mN").onclick = () => { thermal = false; $("mN").classList.add("on"); $("mT").classList.remove("on"); $("legLab").textContent = "Natural colours"; };
+function setMode(m) {
+  thermal = m !== "N"; glass = m === "G";
+  ["T", "N", "G"].forEach(x => $("m" + x).classList.toggle("on", x === m));
+  $("legLab").textContent = { T: "Colours show temperature", N: "Natural colours", G: "Glass view: see every part · colours show temperature" }[m];
+  $("bodyRect").setAttribute("fill", glass ? "rgba(214,240,255,.38)" : "url(#bodyG)");
+  $("bodyBand").style.display = glass ? "none" : "";
+  $("panelRect").setAttribute("fill", glass ? "rgba(255,255,255,.12)" : "#fff8f0");
+  $("glassFx").style.display = glass ? "" : "none";
+  $("hidden").style.display = glass ? "" : "none";
+  draw(T, 0);
+}
+$("mT").onclick = () => setMode("T"); $("mN").onclick = () => setMode("N"); $("mG").onclick = () => setMode("G");
 const jumps = [["Warm-up", Math.min(D.ready, 44 * 60) * .5], ["Ready", Math.min(D.ready, D.tend)]];
 D.at.forEach((a, i) => jumps.push([`Shot ${i + 1}`, a + 4]));
 if (P.steam) jumps.push(["Steam", D.at[0] + D.shot + 20]);
