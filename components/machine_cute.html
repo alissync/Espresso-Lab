@@ -700,10 +700,13 @@ rlab.forEach(([x, y, text, px, py]) => {
 // ---------- comparison slider ----------
 let split = 0.5;
 function setSplit(f) {
-  split = clamp(f, 0.03, 0.97);
+  split = clamp(f, 0, 1);
   $("realClipRect").setAttribute("x", (split * 1200).toFixed(1));
   $("realClipRect").setAttribute("width", ((1 - split) * 1200).toFixed(1));
   $("divider").style.left = (split * 100) + "%";
+  // keep the round handle fully visible even when the line is right at an edge
+  const W = $("cmp").clientWidth || 1, x = split * W;
+  $("handle").style.left = clamp(-26, 6 - x, W - x - 54) + "px";
   $("sideL").style.opacity = split < 0.12 ? 0 : 1; $("sideR").style.opacity = split > 0.88 ? 0 : 1;
   $("handle").setAttribute("aria-valuenow", Math.round(split * 100));
 }
@@ -1020,7 +1023,7 @@ function drawFlow(t) {
 
 // ---------- playback ----------
 let T = clamp(D.start, 0, D.tend), playing = false, last = 0;
-new ResizeObserver(() => { cur._ctx = null; drawSpark(); draw(T, 0); }).observe(track);
+new ResizeObserver(() => { cur._ctx = null; drawSpark(); draw(T, 0); setSplit(split); }).observe(track);
 const playBtn = $("play");
 function setPlaying(v) { playing = v; playBtn.textContent = v ? "❚❚" : "▶"; playBtn.setAttribute("aria-label", v ? "Pause" : "Play"); last = 0; if (v) requestAnimationFrame(tick); }
 function tick(now) { if (!playing) return;
