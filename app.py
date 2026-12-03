@@ -245,7 +245,8 @@ BUTTONS_HELP = """
 | **Timeline bar** | Click or drag to jump to any moment. |
 | **Warm-up, Ready, Shot 1–4, Steam, End** | Jump straight to that moment. |
 | **Speed** and **Slow-mo shots** | How fast the morning plays; slow-mo slows down during shots so you can watch them pour. |
-| **Thermal / Natural / Glass** | Colour by temperature, natural colours, or a see-through view of every part. |
+| **↔ Cute / Real slider** | Drag the round handle across the machine: the cute version on the left, the real parts and materials on the right. |
+| **Thermal / Natural / Glass** | Colours on the cute side: by temperature, natural colours, or a see-through view of every part. |
 | **📖 Design guide** | What every setting does and which changes would help your machine right now. |
 | **🌿 Eco study** | How the Smart Eco machine was designed, with the energy results. |
 """

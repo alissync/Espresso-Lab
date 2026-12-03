@@ -122,7 +122,7 @@ def payload(R: hx.Result) -> dict:
         p=dict(geo=p["geo"], mat=p["mat"], bm=p["bm"], ins=p["ins"], it=p["it"], ctrl=p["ctrl"],
                gic=p["gic"], trim=bool(p["trim"]), rec=p["rec"], steam=bool(p["steam"]),
                d=p["d"], P=p["P"], pt=p["pt"], ts=p["ts"], tt=p["tt"], eco=bool(p.get("eco")),
-               eco_drop=p.get("eco_drop", 20), screen=bool(p.get("screen")), clean=bool(p.get("clean")), bv=p["bv"]),
+               eco_drop=p.get("eco_drop", 20), screen=bool(p.get("screen")), clean=bool(p.get("clean")), bv=p["bv"], gm=p["gm"]),
         ctrlName=hx.CTRL[p["ctrl"]]["name"],
     )
 
