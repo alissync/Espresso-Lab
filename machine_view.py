@@ -150,21 +150,34 @@ def payload(R: hx.Result) -> dict:
 _BRIDGE_JS = """
 export default function(c) {
   const { parentElement, data, setTriggerValue } = c;
-  let fr = parentElement.querySelector('iframe');
+  const H = (window.__espressoH = window.__espressoH || {});
+  // parentElement can be a shadow root (no style), so everything goes in our own box
+  let box = parentElement.querySelector('div.espresso-box');
+  if (!box) { box = document.createElement('div'); box.className = 'espresso-box'; box.style.position = 'relative'; parentElement.appendChild(box); }
+  let fr = box.querySelector('iframe.live');
   if (!fr || fr.dataset.h !== data.h) {
-    if (fr) fr.remove();
-    fr = document.createElement('iframe'); fr.dataset.h = data.h;
-    fr.style.cssText = 'width:100%;border:0;display:block;height:' + (data.h0 || 900) + 'px';
+    const old = fr;
+    const h0 = H[data.k] || data.h0 || 900;
+    // keep the space (and the old picture) while the new machine loads, so the page doesn't jump
+    box.style.minHeight = h0 + 'px';
+    fr = document.createElement('iframe'); fr.className = 'live'; fr.dataset.h = data.h;
+    fr.style.cssText = 'width:100%;border:0;display:block;height:' + h0 + 'px' + (old ? ';position:absolute;top:0;left:0;opacity:0' : '');
     fr.setAttribute('title', data.title || 'Espresso machine');
     fr.srcdoc = data.html;
-    // put the cute/real slider back where the player left it before the machine was rebuilt
-    fr.addEventListener('load', () => { if (typeof window.__espressoSplit === 'number') fr.contentWindow.postMessage({ kind: 'setSplit', v: window.__espressoSplit }, '*'); });
-    parentElement.appendChild(fr);
+    fr.addEventListener('load', () => {
+      if (typeof window.__espressoSplit === 'number') fr.contentWindow.postMessage({ kind: 'setSplit', v: window.__espressoSplit }, '*');
+      setTimeout(() => {
+        if (old) { old.remove(); fr.style.position = ''; fr.style.opacity = 1; }
+        box.style.minHeight = '';
+        if (window.__espressoSwapped) { window.__espressoSwapped = false; fr.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      }, 250);
+    });
+    box.appendChild(fr);
   }
   const on = (e) => { if (e.source !== fr.contentWindow) return; const m = e.data || {};
-    if (m.kind === 'h' && m.h > 50) fr.style.height = (m.h + 8) + 'px';
+    if (m.kind === 'h' && m.h > 50) { fr.style.height = (m.h + 8) + 'px'; H[data.k] = m.h + 8; }
     else if (m.kind === 'split') window.__espressoSplit = m.v;
-    else if (m.kind === 'ev') setTriggerValue('event', m.ev); };
+    else if (m.kind === 'ev') { if (m.ev && m.ev.type === 'swap') window.__espressoSwapped = true; setTriggerValue('event', m.ev); } };
   window.addEventListener('message', on);
   return () => window.removeEventListener('message', on);
 }
@@ -205,4 +218,4 @@ def render(R: hx.Result, key: str, mode: str = "free", on_event=None, height0: i
         if ev and on_event:
             on_event(ev)
 
-    return _get_bridge()(data={"html": html, "h": h, "h0": height0}, key=key, on_event_change=_cb)
+    return _get_bridge()(data={"html": html, "h": h, "h0": height0, "k": key}, key=key, on_event_change=_cb)

@@ -254,8 +254,9 @@ The numbered steps below match the numbered sections on the page.
 
    Want to just watch? Press **⏩ Auto-serve**.
 
-   **🔧 Swap parts** right in the machine: click any part to see the options, and hover over one to see how it would change each star.
-   Pick one, drag the old part out into the parts bin, drag the new part into its place, and press **🔌 Switch on**.
+   **🔧 Swap parts** right in the machine: click any part and the window zooms in on it, with every option laid out as a picture
+   in the tray below. Hover over one to see how it would change each star, then drag it onto the part to fit it. Change as many
+   settings as you like, and press **✅ Done** to switch the machine back on with your new parts.
    You can also change everything in the sidebar on the left.
 3. **🎯 Check your coffee.** See how hot your espresso comes out and why, and turn the quick dials to see what changes it.
 4. **⭐ Earn all 5 stars.** Heats quick, low heat loss, holds temperature, right pressure and cheap. Stuck? Follow the 💡 hint or open the Design guide.
@@ -274,7 +275,7 @@ BUTTONS_HELP = """
 | **Quick dials** | The settings that move coffee temperature most directly (boiler temperature, tube length and diameter on a heat-exchanger machine). |
 | **📌 Pin as baseline** | Remembers this design, so the goal cards show "Baseline: …" while you try changes. |
 | **Drag and drop** | Cups from the stack, the milk jug to the steam wand and back to the cup, and the finished drink to 🛎️ Pick-up. |
-| **Click a part** | Opens the part's options. Hover to compare the five stars, then drag the old part into the bin, the new one into the machine, and press 🔌 Switch on. |
+| **Click a part** | Zooms in on it and lays out every option as a picture. Hover to compare the five stars, drag an option onto the part to fit it, and press ✅ Done when you've finished. ↺ Undo all puts the original parts back. |
 | **Speed** | How fast the warm-up plays. |
 | **Timeline bar** | Shows where the morning is. After the café review, press 📼 Replay to drag along it freely. |
 | **🎲 New orders** | Four new customers with different drinks. |
