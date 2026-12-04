@@ -3,37 +3,6 @@
 // SWAP A PART: zoom in, compare options against the five stars, take out the old part, fit the new one
 // =====================================================================
 const CRIT = [["⏱️", "Heats quick"], ["🔋", "Low heat loss"], ["🎯", "Holds temp"], ["🧭", "Right pressure"], ["💰", "Cheap"]];
-function openSwap(dev) {
-  const S = D.swap[dev]; if (!S) return;
-  let tab = 0, pick = null;
-  const cur = S.cur;
-  const render = () => {
-    const prm = S.params[tab];
-    openModal(`<button class="x" id="mx">✕</button><h3>${S.icon} ${S.name}</h3><p class="sub">${S.desc}</p>
-      ${S.params.length > 1 ? `<div class="tabs">${S.params.map((q, i) => `<button data-i="${i}" class="${i === tab ? "on" : ""}">${q.label}</button>`).join("")}</div>` : ""}
-      <div class="opts">${prm.opts.map((o, i) => `<div class="opt ${o.cur ? "cur" : ""} ${pick === i ? "sel" : ""}" data-i="${i}">${o.cur ? '<span class="cb">fitted now</span>' : ""}
-        <div class="ol">${o.label}</div><div class="os">${o.ok.map((v, j) => `<span title="${CRIT[j][1]}" style="opacity:${v ? 1 : .3}">${CRIT[j][0]}</span>`).join("")}</div>
-        <div style="font-size:12px;color:#8c6a5e">${o.ok.filter(Boolean).length} of 5 stars</div></div>`).join("")}</div>
-      <div class="cmpbox" id="cmpbox"><b>Hover over an option</b> to see how it would change each of the five stars compared with the part fitted now.</div>
-      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn pri" id="chooseB" ${pick === null || prm.opts[pick].cur ? "disabled" : ""}>🔧 Fit this part</button></div>`);
-    $("mx").onclick = closeModal;
-    card.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = +b.dataset.i; pick = null; render(); });
-    card.querySelectorAll(".opt").forEach(c => {
-      c.onmouseenter = () => compare(prm.opts[+c.dataset.i]);
-      c.onclick = () => { pick = +c.dataset.i; render(); compare(prm.opts[pick]); }; });
-    if (pick !== null) compare(prm.opts[pick]);
-    $("chooseB").onclick = () => fitPart(S, prm, prm.opts[pick], dev);
-  };
-  const compare = (o) => {
-    $("cmpbox").innerHTML = `<b>${o.label}</b> vs the part fitted now<div style="margin-top:6px">` + CRIT.map((c, j) => {
-      const d = o.score[j] - cur.score[j], tol = [0.1, 0.5, 0.05, 0.02, 0.5][j];
-      const cls = Math.abs(d) < tol ? "same" : d < 0 ? "better" : "worse", word = { same: "= same", better: "▲ better", worse: "▼ worse" }[cls];
-      return `<div class="crit"><span>${c[0]}</span><span>${c[1]}</span><span style="color:#8c6a5e">now ${cur.vals[j]} ${cur.ok[j] ? "✅" : "❌"}</span>
-        <span><b>${o.vals[j]}</b> ${o.ok[j] ? "✅" : "❌"}</span><span class="b ${cls}">${word}</span></div>`; }).join("") + "</div>" +
-      (o.why ? `<div style="margin-top:6px;font-size:13.5px">💡 ${o.why}</div>` : "");
-  };
-  render();
-}
 // ---------- picture of each part, drawn at 0,0 (about 170 x 120) ----------
 function partIcon(dev, label, par) {
   const g = el("g", { "pointer-events": "all", class: "drg" }, par), o = OUT;
@@ -68,53 +37,139 @@ function partIcon(dev, label, par) {
   return g;
 }
 // swap the part right in the machine: drag the old one out to the bin, then the new one into its place
+
+// ---------- a small picture for every option ----------
+const MATC = { cu: ["#f2a46b", "#b8652f"], br: ["#f6cf63", "#a8862f"], ss: ["#e3e9ed", "#7d878e"], al: ["#f1f4f6", "#9aa3a8"] };
+function optArt(key, v) {
+  const o = OUT, S = (b) => `<svg viewBox="0 0 120 84" width="120" height="84">${b}</svg>`;
+  const caps = (w, h, f, s, extra = "") => `<rect x="${60 - w / 2}" y="${42 - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${f}" stroke="${s}" stroke-width="4"/>${extra}`;
+  const num = (t) => `<text x="60" y="80" text-anchor="middle" style="font:700 12px Fredoka,system-ui;fill:${o}">${t}</text>`;
+  const zig = (w, col, sw) => { let d = `M${60 - w / 2} 40`; for (let x = 60 - w / 2, k = 0; x <= 60 + w / 2; x += 9, k++) d += ` L${x} ${k % 2 ? 32 : 48}`;
+    return `<path d="${d}" stroke="${o}" stroke-width="${sw + 5}" fill="none" stroke-linejoin="round"/><path d="${d}" stroke="${col}" stroke-width="${sw}" fill="none" stroke-linejoin="round"/>`; };
+  switch (key) {
+    case "mat": return S(`<path d="M10 42 C25 10 40 74 55 42 C70 10 85 74 100 42 L112 42" stroke="${MATC[v][1]}" stroke-width="16" fill="none" stroke-linecap="round"/>
+      <path d="M10 42 C25 10 40 74 55 42 C70 10 85 74 100 42 L112 42" stroke="${MATC[v][0]}" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M14 36 C25 12 35 50 50 36" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/>`);
+    case "bm": return S(caps(96, 52, MATC[v][0], MATC[v][1]) + `<rect x="20" y="24" width="70" height="8" rx="4" fill="#fff" opacity=".6"/>`);
+    case "bv": case "bb_v": { const w = Math.min(108, 26 + 46 * Math.sqrt(v)), h = Math.min(64, 18 + 26 * Math.sqrt(v));
+      return S(caps(w, h, "#fff3e0", o, `<rect x="${60 - w / 2 + 6}" y="42" width="${w - 12}" height="${h / 2 - 6}" rx="6" fill="#9fd8ff"/>`)); }
+    case "ins": { const f = { none: "none", wool: "url(#wool)", aer: "url(#aer)", vac: "#f4f8fb" }[v];
+      return S((v === "none" ? "" : `<rect x="6" y="12" width="108" height="60" rx="30" fill="${f}" stroke="${o}" stroke-width="3" ${v === "vac" ? 'stroke-dasharray="4 5"' : ""}/>`) + caps(84, 40, "#ffd8c6", o)); }
+    case "it": { const t = 3 + v * .9; return S(`<rect x="${14 - t / 2}" y="${24 - t / 2}" width="${92 + t}" height="${36 + t}" rx="${18 + t / 2}" fill="url(#wool)" stroke="${o}" stroke-width="3"/>` + caps(84, 32, "#ffd8c6", o)); }
+    case "ts": case "tb": { const f = clamp((v - (key === "ts" ? 108 : 86)) / 22, .1, 1);
+      return S(`<rect x="52" y="6" width="16" height="58" rx="8" fill="#fff" stroke="${o}" stroke-width="4"/><rect x="56" y="${60 - 50 * f}" width="8" height="${50 * f}" rx="4" fill="#ff5e6c"/><circle cx="60" cy="66" r="11" fill="#ff5e6c" stroke="${o}" stroke-width="4"/>`); }
+    case "P": case "bb_P": return S(zig(84, "#ff7a45", 2 + v / 400) + `<rect x="${60 - 42}" y="12" width="84" height="60" rx="10" fill="#ff7a45" opacity="${clamp(v / 2400, .05, .35)}"/>`);
+    case "geo": return S({ straight: `<path d="M10 42 H110" stroke="${o}" stroke-width="16" stroke-linecap="round"/><path d="M10 42 H110" stroke="#f2a46b" stroke-width="9" stroke-linecap="round"/>`,
+      helix: `<path d="M10 42 C20 8 30 76 40 42 C50 8 60 76 70 42 C80 8 90 76 100 42 L110 42" stroke="${o}" stroke-width="13" fill="none"/><path d="M10 42 C20 8 30 76 40 42 C50 8 60 76 70 42 C80 8 90 76 100 42 L110 42" stroke="#f2a46b" stroke-width="7" fill="none"/>`,
+      serp: `<path d="M10 20 H100 Q110 20 110 32 Q110 44 100 44 H20 Q10 44 10 56 Q10 66 20 66 H110" stroke="${o}" stroke-width="12" fill="none"/><path d="M10 20 H100 Q110 20 110 32 Q110 44 100 44 H20 Q10 44 10 56 Q10 66 20 66 H110" stroke="#f2a46b" stroke-width="6" fill="none"/>`,
+      fin: `<path d="M10 42 H110" stroke="${o}" stroke-width="14"/><path d="M10 42 H110" stroke="#f2a46b" stroke-width="8"/>` + Array.from({ length: 11 }, (_, k) => `<line x1="${16 + k * 9}" x2="${16 + k * 9}" y1="20" y2="64" stroke="${o}" stroke-width="3"/>`).join("") }[v]);
+    case "L": { const w = clamp(14 + v * 90, 16, 110); return S(`<path d="M${60 - w / 2} 42 H${60 + w / 2}" stroke="${o}" stroke-width="16" stroke-linecap="round"/><path d="M${60 - w / 2} 42 H${60 + w / 2}" stroke="#f2a46b" stroke-width="9" stroke-linecap="round"/>`); }
+    case "d": { const r = 4 + v * 1.5; return S(`<circle cx="60" cy="42" r="${r + 5}" fill="#f2a46b" stroke="${o}" stroke-width="4"/><circle cx="60" cy="42" r="${r}" fill="#9fd8ff"/>`); }
+    case "ctrl": return S({ th: `<circle cx="60" cy="42" r="28" fill="#dfe8ee" stroke="${o}" stroke-width="4"/><path d="M40 42 Q60 22 80 42" stroke="#c98a55" stroke-width="5" fill="none"/><rect x="50" y="62" width="20" height="14" fill="#c9a24a" stroke="${o}" stroke-width="3"/>`,
+      ps: `<rect x="34" y="16" width="52" height="52" rx="26" fill="url(#metal)" stroke="${o}" stroke-width="4"/><circle cx="60" cy="42" r="10" fill="#ffd86b" stroke="${o}" stroke-width="3"/><rect x="54" y="66" width="12" height="14" fill="#dfe8ee" stroke="${o}" stroke-width="3"/>`,
+      pid: `<rect x="16" y="16" width="88" height="52" rx="8" fill="#2c2f33" stroke="${o}" stroke-width="4"/><rect x="24" y="24" width="52" height="24" rx="3" fill="#120303"/><text x="50" y="42" text-anchor="middle" style="font:700 15px monospace;fill:#ff3b2f">93.5</text><circle cx="90" cy="36" r="6" fill="#ff7a45"/>` }[v]);
+    case "gic": return S(`<path d="M14 64 V20 H106 V64" stroke="${o}" stroke-width="15" fill="none" stroke-linejoin="round"/><path d="M14 64 V20 H106 V64" stroke="#f2a46b" stroke-width="7" fill="none" stroke-linejoin="round"/>
+      <circle cx="60" cy="20" r="11" fill="#ffd86b" stroke="${o}" stroke-width="3"/><circle cx="60" cy="20" r="${Math.max(1, v * 4)}" fill="#9fd8ff"/>` + (v === 0 ? `<path d="M50 10 L70 30 M70 10 L50 30" stroke="#e0577f" stroke-width="4"/>` : ""));
+    case "gm": { const s = .55 + v * .12; return S(`<g transform="translate(60 42) scale(${s})"><rect x="-44" y="-36" width="88" height="14" rx="5" fill="#dfe8ee" stroke="${o}" stroke-width="4"/><ellipse cx="0" cy="-6" rx="46" ry="20" fill="#dfe8ee" stroke="${o}" stroke-width="4"/><rect x="-32" y="8" width="64" height="24" rx="8" fill="#dfe8ee" stroke="${o}" stroke-width="4"/></g>`); }
+    case "trim": return S(`<ellipse cx="60" cy="34" rx="40" ry="18" fill="#dfe8ee" stroke="${o}" stroke-width="4"/><rect x="32" y="44" width="56" height="22" rx="8" fill="#dfe8ee" stroke="${o}" stroke-width="4"/>` + (v ? `<rect x="28" y="60" width="64" height="10" rx="5" fill="#ff7a45" stroke="${o}" stroke-width="3"/>` : ""));
+    case "pump": return S(v === "vibe" ? `<rect x="14" y="24" width="92" height="38" rx="10" fill="#dfe8ee" stroke="${o}" stroke-width="4"/>${Array.from({ length: 7 }, (_, k) => `<line x1="${26 + k * 11}" x2="${26 + k * 11}" y1="30" y2="56" stroke="#f2a46b" stroke-width="5"/>`).join("")}`
+      : `<rect x="12" y="20" width="60" height="44" rx="10" fill="#7d878e" stroke="${o}" stroke-width="4"/><circle cx="90" cy="42" r="20" fill="#dfe8ee" stroke="${o}" stroke-width="4"/>${[0, 60, 120].map(a => `<path d="M90 42 l0 -15" stroke="${o}" stroke-width="4" transform="rotate(${a} 90 42)"/>`).join("")}`);
+    case "opv": return S(`<rect x="44" y="10" width="32" height="20" rx="4" fill="#ffd86b" stroke="${o}" stroke-width="4"/><path d="M50 32 l20 6 -20 6 20 6 -20 6 20 6" stroke="${o}" stroke-width="3" fill="none"/><rect x="40" y="64" width="40" height="10" fill="#dfe8ee" stroke="${o}" stroke-width="3"/>`);
+    case "rec": return S({ none: `<path d="M10 42 H110" stroke="#7ec8ff" stroke-width="12" stroke-linecap="round"/>`,
+      drain: `<rect x="34" y="18" width="52" height="48" rx="8" fill="#fff" stroke="${o}" stroke-width="4"/><path d="M42 26 l16 8 -16 8 16 8 -16 8" stroke="#f2a46b" stroke-width="4" fill="none"/><path d="M10 42 H34 M86 42 H110" stroke="#7ec8ff" stroke-width="10"/>`,
+      jacket: caps(90, 44, "#ffd8c6", o) + Array.from({ length: 5 }, (_, k) => `<path d="M${30 + k * 14} 20 Q${38 + k * 14} 42 ${32 + k * 14} 64" stroke="#f2a46b" stroke-width="4" fill="none"/>`).join("") }[v]);
+    case "eco": return S(`<circle cx="60" cy="42" r="28" fill="${v ? "#c9f2e4" : "#f2ebe6"}" stroke="${o}" stroke-width="4"/><text x="60" y="52" text-anchor="middle" style="font-size:28px">${v ? "🌙" : "☀️"}</text>`);
+    case "clean": return S(`<circle cx="60" cy="42" r="28" fill="${v ? "#dff3ff" : "#f2ebe6"}" stroke="${o}" stroke-width="4"/><text x="60" y="52" text-anchor="middle" style="font-size:28px">${v ? "🫧" : "🚫"}</text>`);
+    case "screen": return S(v ? `<rect x="18" y="18" width="84" height="48" rx="8" fill="#1d2b33" stroke="${o}" stroke-width="4"/><text x="60" y="48" text-anchor="middle" style="font:700 15px Fredoka;fill:#7fe0c8">93.5 °C</text>` : `<rect x="18" y="18" width="84" height="48" rx="8" fill="none" stroke="#c9a99a" stroke-width="4" stroke-dasharray="6 5"/>`);
+    case "arch": return S({ hx: caps(96, 44, "#fff3e0", o, `<path d="M18 46 C30 30 40 62 52 46 C64 30 74 62 86 46 L102 46" stroke="#f2a46b" stroke-width="6" fill="none"/>`),
+      single: caps(56, 40, "#fff3e0", o, `<rect x="38" y="44" width="44" height="14" rx="6" fill="#9fd8ff"/>`),
+      dual: `<rect x="8" y="22" width="70" height="40" rx="20" fill="#fff3e0" stroke="${o}" stroke-width="4"/><rect x="86" y="14" width="26" height="56" rx="13" fill="#ffd1a8" stroke="${o}" stroke-width="4"/>` }[v]);
+  }
+  return S(`<circle cx="60" cy="42" r="26" fill="#fff" stroke="${o}" stroke-width="4"/>`);
+}
+
+// ---------- zoom the window onto a part ----------
 let swapping = null;
-function fitPart(S, prm, o, dev) {
-  closeModal();
-  const curOpt = prm.opts.find(x => x.cur) || { label: "old part" };
+function setView(x, y, w, h) { $("m").setAttribute("viewBox", `${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`); }
+function animView(to, ms, done) {
+  const vb = $("m").getAttribute("viewBox").split(/\s+/).map(Number), t0 = performance.now();
+  const step = (now) => { const f = clamp((now - t0) / ms, 0, 1), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+    setView(...vb.map((v, i) => v + (to[i] - v) * e)); if (f < 1) requestAnimationFrame(step); else if (done) done(); };
+  requestAnimationFrame(step);
+}
+function openSwap(dev) {
+  const S = D.swap[dev]; if (!S || swapping) return;
   const hitEl = HITLIST.find(h => h.getAttribute("data-dev") === dev);
   let bb = { x: 600, y: 300, width: 200, height: 120 }; try { bb = hitEl.getBBox(); } catch (e) {}
-  const slot = [bb.x + bb.width / 2, bb.y + bb.height / 2], BIN = [300, 712], BOX = [640, 712];
-  const L = el("g", {}, FX);
-  el("rect", { x: 0, y: VY, width: VW, height: VHH, fill: "#4a2c2a", opacity: .32, "pointer-events": "none" }, L);
-  el("rect", { x: bb.x - 8, y: bb.y - 8, width: bb.width + 16, height: bb.height + 16, rx: 18, fill: "#fff", "fill-opacity": .18, stroke: "#7fe0c8", "stroke-width": 5, "stroke-dasharray": "12 8", class: "pulse", "pointer-events": "none" }, L);
-  const binG = el("g", { transform: `translate(${BIN[0]} ${BIN[1]})`, "pointer-events": "none" }, L);
-  el("path", { d: "M-70 -50 H70 L58 60 H-58 Z", fill: "#ffd1dc", stroke: OUT, "stroke-width": 5, "stroke-linejoin": "round" }, binG);
-  el("rect", { x: -80, y: -62, width: 160, height: 16, rx: 6, fill: "#ff7aa2", stroke: OUT, "stroke-width": 4 }, binG);
-  el("text", { x: 0, y: 14, "text-anchor": "middle", style: "font:700 18px Fredoka,system-ui;fill:#4a2c2a" }, binG).textContent = "🗑️ Parts bin";
-  const boxG = el("g", { transform: `translate(${BOX[0]} ${BOX[1]})`, "pointer-events": "none" }, L);
-  el("rect", { x: -100, y: -40, width: 200, height: 96, rx: 10, fill: "#f6c48f", stroke: OUT, "stroke-width": 5 }, boxG);
-  el("path", { d: "M-100 -40 L-80 -66 H80 L100 -40", fill: "#e9a86e", stroke: OUT, "stroke-width": 5, "stroke-linejoin": "round" }, boxG);
-  el("text", { x: 0, y: 34, "text-anchor": "middle", style: "font:700 17px Fredoka,system-ui;fill:#4a2c2a" }, boxG).textContent = "📦 New part";
-  const mk = (label, at) => { const g = partIcon(dev, label, L); const ob = { g, x: at[0], y: at[1], set(nx, ny) { this.x = nx; this.y = ny; g.setAttribute("transform", `translate(${nx} ${ny})`); } }; ob.set(...at); return ob; };
-  const oldP = mk(curOpt.label, slot);
-  const newP = mk(o.label, [BOX[0], BOX[1] - 92]); newP.g.style.opacity = .45;
-  swapping = { S, o, dev, L, oldP, newP, slot, BIN, BOX, step: 1 };
-  const grab = (ob, kind) => ob.g.addEventListener("pointerdown", (e) => { if ((kind === "old" && swapping.step !== 1) || (kind === "new" && swapping.step !== 2)) return;
-    e.preventDefault(); e.stopPropagation(); const [x, y] = toSvg(e); dragging = { obj: ob, kind: "part_" + kind, dx: ob.x - x, dy: ob.y - y, from: [ob.x, ob.y] }; $("m").setPointerCapture(e.pointerId); });
-  grab(oldP, "old"); grab(newP, "new");
-  swapAsk();
-  // a cancel button and, at the end, the switch-on button
-  const bar = document.createElement("div"); bar.id = "swapBar";
-  bar.style.cssText = "position:absolute;right:12px;bottom:12px;z-index:6;display:flex;gap:8px";
-  bar.innerHTML = `<button class="btn" id="swCancel">✕ Cancel</button><button class="btn pri" id="swOn" disabled>🔌 Switch on</button>`;
-  $("cmp").appendChild(bar);
-  $("swCancel").onclick = endSwap;
-  $("swOn").onclick = () => { $("swOn").disabled = true; $("swOn").textContent = "Rebuilding the machine…"; send({ type: "swap", changes: o.ch }); };
+  const w = Math.max(bb.width * 2.1, bb.height * 2.4 * VW / VHH, 560), h = w * VHH / VW;
+  const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2 + h * .2;      // leave room for the tray at the bottom
+  swapping = { dev, S, hitEl, bb };
+  LC.style.display = LR.style.display = "none"; prompt.classList.add("hide"); ring.style.display = "none"; $("tip").style.display = "none";
+  hitEl.classList.add("flash");
+  animView([clamp(cx - w / 2, 0, VW - w), clamp(cy - h / 2, VY, VY + VHH - h), w, h], 500);
+  const tray = document.createElement("div"); tray.id = "tray";
+  tray.innerHTML = `<div class="trh"><b>${S.icon} ${S.name}</b><span>${S.desc} <b>Drag a part onto the machine to fit it.</b> Hover to see its pros and cons.</span>
+      <button class="btn" id="trX">✕ Done</button></div>` +
+    S.params.map((q, pi) => `<div class="trr"><div class="trl">${q.label}</div><div class="tro">` + q.opts.map((o, oi) =>
+      `<div class="oc ${o.cur ? "cur" : ""}" data-p="${pi}" data-o="${oi}">${o.cur ? '<span class="cb">fitted now</span>' : ""}${optArt(q.key, Object.values(o.ch)[0])}
+        <div class="ol">${o.label}</div><div class="os">${o.ok.map((v, j) => `<span style="opacity:${v ? 1 : .25}">${CRIT[j][0]}</span>`).join("")}</div></div>`).join("") + `</div></div>`).join("");
+  $("cmp").appendChild(tray);
+  const tip = document.createElement("div"); tip.id = "ocTip"; $("cmp").appendChild(tip);
+  $("trX").onclick = closeSwap;
+  tray.querySelectorAll(".oc").forEach(c => {
+    const o = S.params[+c.dataset.p].opts[+c.dataset.o];
+    c.addEventListener("mouseenter", () => showTip(c, o, S));
+    c.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+    if (!o.cur) c.addEventListener("pointerdown", (e) => dragOpt(e, c, o, S));
+  });
 }
-function swapAsk() {
-  const s = swapping; if (!s) return;
-  if (s.step === 1) ask(`🔧 Step 1: drag the old <b>${s.S.name.toLowerCase()}</b> out of the machine into the parts bin`, s.slot[0], s.slot[1] - 70);
-  else if (s.step === 2) ask(`📦 Step 2: drag the new part into the machine`, s.BOX[0], s.BOX[1] - 170);
-  else ask(`🔌 Step 3: press <b>Switch on</b> (bottom right). The machine starts cold, so the morning begins again.`, s.slot[0], s.slot[1] - 70);
+function showTip(c, o, S) {
+  const tip = $("ocTip"), cur = S.cur, cr = c.getBoundingClientRect(), sr = $("cmp").getBoundingClientRect();
+  tip.innerHTML = `<b>${o.label}</b>${o.cur ? " (fitted now)" : " vs the part fitted now"}` + CRIT.map((cc, j) => {
+    const d = o.score[j] - cur.score[j], tol = [0.1, 0.5, 0.05, 0.02, 0.5][j];
+    const cls = o.cur || Math.abs(d) < tol ? "same" : d < 0 ? "better" : "worse", word = { same: "= same", better: "▲ better", worse: "▼ worse" }[cls];
+    return `<div class="tcr"><span>${cc[0]} ${cc[1]}</span><span><b>${o.vals[j]}</b> ${o.ok[j] ? "✅" : "❌"}</span><span class="b ${cls}">${word}</span></div>`; }).join("") +
+    (o.why ? `<div style="margin-top:5px;font-size:12.5px">💡 ${o.why}</div>` : "");
+  tip.style.display = "block";
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = clamp(cr.left - sr.left + cr.width / 2 - tw / 2, 6, sr.width - tw - 6) + "px";
+  tip.style.top = Math.max(6, cr.top - sr.top - th - 8) + "px";
 }
-function swapDrop(d) {
-  const s = swapping, at = [d.obj.x, d.obj.y];
-  if (d.kind === "part_old" && near(at, s.BIN, 130)) { s.oldP.g.remove(); s.step = 2; s.newP.g.style.opacity = 1; swapAsk(); return true; }
-  if (d.kind === "part_new" && near(at, s.slot, Math.max(110, 0.6 * Math.hypot(30, 30)))) { s.newP.set(...s.slot); s.step = 3; $("swOn").disabled = false; swapAsk(); return true; }
-  d.obj.set(...d.from); return true;
+function slotRect() { const r = swapping.hitEl.getBoundingClientRect(); const pad = 30; return { l: r.left - pad, r: r.right + pad, t: r.top - pad, b: r.bottom + pad }; }
+function dragOpt(e, c, o, S) {
+  e.preventDefault(); $("ocTip").style.display = "none";
+  const ghost = c.cloneNode(true); ghost.classList.add("ghost"); document.body.appendChild(ghost);
+  const inSlot = (ev) => { const s = slotRect(); return ev.clientX > s.l && ev.clientX < s.r && ev.clientY > s.t && ev.clientY < s.b; };
+  const mv = (ev) => { ghost.style.left = (ev.clientX - 62) + "px"; ghost.style.top = (ev.clientY - 50) + "px"; swapping.hitEl.classList.toggle("hot", inSlot(ev)); };
+  const up = (ev) => { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); swapping.hitEl.classList.remove("hot");
+    if (inSlot(ev)) { ghost.remove(); fit(o, S); } else { ghost.style.transition = "all .25s"; const r = c.getBoundingClientRect(); ghost.style.left = r.left + "px"; ghost.style.top = r.top + "px"; ghost.style.opacity = 0; setTimeout(() => ghost.remove(), 260); } };
+  mv(e); document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up);
 }
-function endSwap() { if (!swapping) return; swapping.L.remove(); const b = $("swapBar"); if (b) b.remove(); swapping = null; if (MODE === "free") updatePrompt(); else ask(null); }
+function fit(o, S) {
+  const { bb, dev } = swapping, cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+  const curOpt = S.params.flatMap(q => q.opts).find(x => x.cur && Object.keys(x.ch)[0] === Object.keys(o.ch)[0]) || { label: "old part" };
+  const L = el("g", {}, FX); swapping.L = L;
+  const oldI = partIcon(dev, curOpt.label, L), newI = partIcon(dev, o.label, L);
+  oldI.setAttribute("transform", `translate(${cx} ${cy}) scale(.8)`); newI.setAttribute("transform", `translate(${cx} ${cy}) scale(.1)`); newI.style.opacity = 0;
+  const t0 = performance.now();
+  const anim = (now) => { const f = clamp((now - t0) / 900, 0, 1);
+    oldI.setAttribute("transform", `translate(${cx + f * 260} ${cy - Math.sin(f * Math.PI) * 120 + f * 140}) rotate(${f * 40}) scale(${.8 - f * .4})`); oldI.style.opacity = 1 - f;
+    const g2 = clamp((f - .35) / .65, 0, 1); newI.setAttribute("transform", `translate(${cx} ${cy}) scale(${.1 + g2 * .75})`); newI.style.opacity = g2;
+    if (f < 1) requestAnimationFrame(anim); };
+  requestAnimationFrame(anim);
+  $("tray").querySelector(".trh span").innerHTML = `✅ <b>${o.label}</b> fitted! The old part is out. Switching the machine back on: it starts cold, so the morning begins again…`;
+  $("tray").querySelectorAll(".oc").forEach(c => c.style.pointerEvents = "none");
+  setTimeout(() => send({ type: "swap", changes: o.ch }), 1100);
+}
+function closeSwap() {
+  if (!swapping) return;
+  swapping.hitEl.classList.remove("flash"); if (swapping.L) swapping.L.remove();
+  ["tray", "ocTip"].forEach(id => { const e = $(id); if (e) e.remove(); });
+  animView([0, VY, VW, VHH], 450, () => { LC.style.display = LR.style.display = labelsOn ? "" : "none"; $("tip").style.display = MODE === "plain" ? "none" : ""; });
+  swapping = null; if (MODE === "free") updatePrompt(); else ask(null);
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSwap(); });
+function swapDrop(d) { d.obj.set(...d.from); }
+
 
 // =====================================================================
 // TIMELINE AND LIVE CHARTS
