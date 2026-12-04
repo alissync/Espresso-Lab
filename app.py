@@ -242,13 +242,27 @@ def goto(screen):
 
 
 HOW_TO_PLAY = """
-1. **🏪 Pick a starter machine.** Five ready-made designs to begin from.
-2. **☕ Check your coffee.** See how hot your espresso comes out, and turn the quick dials to see what changes it.
-3. **🛠️ Tweak the design in the sidebar.** Every setting has a short explanation underneath it.
-4. **▶ Run the café.** Press Play to switch the machine on. When it's ready, make the four orders: drag a cup onto the tray, pull the
-   lever, pick the right milk, steam it to the right temperature, pour, and send it to the customer for feedback.
-5. **🔧 Swap parts in the machine window.** Click any part to see the options; hover over one to see how it changes each star.
-6. **⭐ Earn all 5 stars.** Heats quick, low heat loss, holds temperature, right pressure and cheap. Stuck? Follow the 💡 hint or open the Design guide.
+The numbered steps below match the numbered sections on the page.
+
+1. **🏪 Pick a starter machine.** Seven ready-made designs: five heat-exchanger machines, a single boiler and a dual boiler.
+2. **☕ Run the café.** Press ▶ to switch the machine on and watch it warm up. When the status bar says *Ready*, make the four orders:
+   - drag a cup from the stack onto the drip tray and pull the lever to brew;
+   - for an **Americano**, drag the cup under the hot-water tap and turn the blue tap;
+   - for a **milk drink**, click the milk jug and drag in the right milk, drag the jug under the steam wand, turn the knob,
+     and click it again to stop when the thermometer is in range; then drag the jug to the cup to pour;
+   - drag the finished drink to 🛎️ **Pick-up**. The customer rates it out of 5 stars. After four orders you get the café review.
+
+   Want to just watch? Press **⏩ Auto-serve**.
+
+   **🔧 Swap parts** right in the machine: click any part to see the options, and hover over one to see how it would change each star.
+   Pick one, drag the old part out into the parts bin, drag the new part into its place, and press **🔌 Switch on**.
+   You can also change everything in the sidebar on the left.
+3. **🎯 Check your coffee.** See how hot your espresso comes out and why, and turn the quick dials to see what changes it.
+4. **⭐ Earn all 5 stars.** Heats quick, low heat loss, holds temperature, right pressure and cheap. Stuck? Follow the 💡 hint or open the Design guide.
+5. **🔬 Dig deeper.** Compare designs, sweep tube sizes, read the report and learn the thermodynamics behind it.
+6. **🏷️ Is a new machine worth building?** See which real machine yours is most like, and whether yours does better.
+
+Also on the main menu: **🧩 Challenges** (fix broken machines, build an eco machine) and **⚖️ Boiler lab** (single vs heat exchanger vs dual boiler).
 """
 
 BUTTONS_HELP = """
@@ -256,14 +270,14 @@ BUTTONS_HELP = """
 |---|---|
 | **Start from this** | Loads a starter machine. Your sidebar settings change to match it. |
 | **↺ Reset** (sidebar) | Undoes all your changes and goes back to the starter you picked. |
-| **Quick dials** | Boiler temperature, tube length and tube diameter: the three settings that move coffee temperature most directly. |
+| **▶ / ❚❚** | Switches the machine on, then pauses or carries on while it warms up, brews or steams. |
+| **Quick dials** | The settings that move coffee temperature most directly (boiler temperature, tube length and diameter on a heat-exchanger machine). |
 | **📌 Pin as baseline** | Remembers this design, so the goal cards show "Baseline: …" while you try changes. |
-| **▶ / ❚❚** | Plays or pauses the morning. The machine, narration and live charts all follow it. |
-| **Timeline bar** | Click or drag to jump to any moment. |
-| **Warm-up, Ready, Shot 1–4, Steam, End** | Jump straight to that moment. |
-| **Speed** and **Slow-mo shots** | How fast the morning plays; slow-mo slows down during shots so you can watch them pour. |
 | **Drag and drop** | Cups from the stack, the milk jug to the steam wand and back to the cup, and the finished drink to 🛎️ Pick-up. |
-| **Click a part** | Opens the part's options. Hover to compare the five stars, then take the old part out and fit the new one. |
+| **Click a part** | Opens the part's options. Hover to compare the five stars, then drag the old part into the bin, the new one into the machine, and press 🔌 Switch on. |
+| **Speed** | How fast the warm-up plays. |
+| **Timeline bar** | Shows where the morning is. After the café review, press 📼 Replay to drag along it freely. |
+| **🎲 New orders** | Four new customers with different drinks. |
 | **⏩ Auto-serve** | The barista makes every order for you, so you can just watch the machine. |
 | **🏷️ Labels** | Shows or hides the part labels. |
 | **↔ Cute / Real slider** | Drag the round handle across the machine: the cute version on the left, the real parts and materials on the right. |
@@ -507,8 +521,8 @@ st.markdown("""<div class="hero"><h1>☕ Espresso Lab</h1>
 on budget. Earn all five stars and the café can open its doors!</p></div>""", unsafe_allow_html=True)
 with st.expander("❓ How to play", expanded=not st.session_state.get("seen_help", False)):
     st.markdown(HOW_TO_PLAY)
-    st.caption("The simulation acts out one morning: the machine is switched on cold, heats for 30 minutes, "
-               "then makes four shots a couple of minutes apart and runs to 45 minutes.")
+    st.caption("The simulation acts out one morning: the machine is switched on cold and warms up, the first customer arrives "
+               "30 minutes in, and the four orders come a couple of minutes apart.")
     st.markdown("**What the buttons do**")
     st.markdown(BUTTONS_HELP)
 st.session_state.seen_help = True
