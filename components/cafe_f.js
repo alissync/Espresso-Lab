@@ -87,6 +87,7 @@ makeDraggable(CUP, "cup"); makeDraggable(JUG, "jug");
 $("m").addEventListener("pointermove", (e) => { if (!dragging) return; const [x, y] = toSvg(e); dragging.obj.set(x + dragging.dx, y + dragging.dy); });
 $("m").addEventListener("pointerup", (e) => { if (!dragging) return; const d = dragging; dragging = null; drop(d); });
 function drop(d) {
+  if (d.kind.startsWith("part_")) { swapDrop(d); return; }
   const at = [d.obj.x, d.obj.y];
   if (d.kind === "stack") {
     if (near(at, ST.group, 120)) { d.obj.hide(true); d.obj.set(...ST.stack); G.stackLeft = (G.stackLeft ?? 4) - 1; placeCup(); return; }

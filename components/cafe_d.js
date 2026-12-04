@@ -155,7 +155,7 @@ if (P.screen) hit("smart", "rect", { x: SCR.x - 4, y: SCR.y - 4, width: SCR.w + 
 else { const g = el("g", {}, CU); el("rect", { x: SCR.x, y: SCR.y, width: SCR.w, height: SCR.h, rx: 12, fill: "none", stroke: "#c9a99a", "stroke-width": 3, "stroke-dasharray": "6 6" }, g);
   el("text", { x: SCR.x + SCR.w / 2, y: SCR.y + 39, "text-anchor": "middle", class: "lab", style: "font-size:14px;fill:#a7867a" }, g).textContent = "🌿 smart features";
   hit("smart", "rect", { x: SCR.x - 4, y: SCR.y - 4, width: SCR.w + 8, height: SCR.h + 8, rx: 14 }); }
-HITS.addEventListener("click", (e) => { const dev = e.target.getAttribute && e.target.getAttribute("data-dev"); if (!dev || dragging) return;
+HITS.addEventListener("click", (e) => { const dev = e.target.getAttribute && e.target.getAttribute("data-dev"); if (!dev || dragging || swapping) return;
   if (MODE === "challenge") { e.target.classList.add("inspected"); send({ type: "inspect", dev }); toast(`🔎 Inspecting the ${D.swap[dev].name.toLowerCase()}… see the readings below the machine.`); }
   else openSwap(dev); });
 function toast(msg) { const tp = $("tip"); tp.textContent = msg; tp.style.background = "#fffbe8"; clearTimeout(toast._t);

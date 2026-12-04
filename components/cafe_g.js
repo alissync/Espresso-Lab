@@ -22,7 +22,7 @@ function openSwap(dev) {
       c.onmouseenter = () => compare(prm.opts[+c.dataset.i]);
       c.onclick = () => { pick = +c.dataset.i; render(); compare(prm.opts[pick]); }; });
     if (pick !== null) compare(prm.opts[pick]);
-    $("chooseB").onclick = () => fitPart(S, prm, prm.opts[pick]);
+    $("chooseB").onclick = () => fitPart(S, prm, prm.opts[pick], dev);
   };
   const compare = (o) => {
     $("cmpbox").innerHTML = `<b>${o.label}</b> vs the part fitted now<div style="margin-top:6px">` + CRIT.map((c, j) => {
@@ -34,26 +34,87 @@ function openSwap(dev) {
   };
   render();
 }
-function fitPart(S, prm, o) {
-  const curOpt = prm.opts.find(x => x.cur) || { label: "old part" };
-  let out = false, inn = false;
-  openModal(`<h3>🔧 Swap the ${S.name.toLowerCase()}</h3><p class="sub" id="swTxt">Step 1: switch off, then drag the old part out into the parts bin.</p>
-    <div class="swapzone"><div class="slot" id="slot"><span>🔌 Machine</span><div class="chipart" id="oldP">${S.icon} ${curOpt.label}</div></div>
-      <div class="bin" id="bin"><span>🗑️ Parts bin</span></div>
-      <div class="shelf" id="shelf"><span>📦 New part</span><div class="chipart" id="newP">${S.icon} ${o.label}</div></div></div>
-    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="cancelB">Cancel</button><button class="btn pri" id="onB" disabled>🔌 Switch on with the new part</button></div>`);
-  $("cancelB").onclick = closeModal;
-  const dragChip = (chip, target, done) => chip.addEventListener("pointerdown", (e) => { e.preventDefault(); const ghost = chip.cloneNode(true); ghost.classList.add("drag"); document.body.appendChild(ghost);
-    const inside = (ev, elx) => { const r = elx.getBoundingClientRect(); return ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom; };
-    const mv = (ev) => { ghost.style.left = (ev.clientX - 60) + "px"; ghost.style.top = (ev.clientY - 20) + "px"; $(target).classList.toggle("hot", inside(ev, $(target))); };
-    const up = (ev) => { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); ghost.remove(); $(target).classList.remove("hot");
-      if (inside(ev, $(target))) done(); };
-    mv(e); document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up); });
-  dragChip($("oldP"), "bin", () => { if (out) return; out = true; $("bin").appendChild($("oldP")); $("swTxt").textContent = "Step 2: drag the new part from the box into the machine."; });
-  dragChip($("newP"), "slot", () => { if (!out || inn) return; inn = true; $("slot").appendChild($("newP")); $("onB").disabled = false;
-    $("swTxt").textContent = "Step 3: switch the machine back on. It starts cold, so the morning begins again."; });
-  $("onB").onclick = () => { $("onB").disabled = true; $("onB").textContent = "Rebuilding…"; send({ type: "swap", changes: o.ch }); };
+// ---------- picture of each part, drawn at 0,0 (about 170 x 120) ----------
+function partIcon(dev, label, par) {
+  const g = el("g", { "pointer-events": "all", class: "drg" }, par), o = OUT;
+  const m = (d, a) => el(d, a, g);
+  m("rect", { x: -92, y: -78, width: 184, height: 150, rx: 22, fill: "#fff", "fill-opacity": .92, stroke: o, "stroke-width": 4 });
+  const ic = el("g", { transform: "translate(0 -12)" }, g), q = (d, a) => el(d, a, ic);
+  if (dev === "boiler") { q("rect", { x: -70, y: -40, width: 140, height: 72, rx: 36, fill: "#f6cf63", stroke: o, "stroke-width": 5 });
+    q("rect", { x: -60, y: -6, width: 120, height: 30, rx: 12, fill: "#9fd8ff" }); q("path", { d: "M-60 -6 q10 -6 20 0 t20 0 t20 0 t20 0 t20 0 t20 0", stroke: o, "stroke-width": 2.5, fill: "none" }); }
+  else if (dev === "heater") { const pts = []; for (let x = -66, k = 0; x <= 66; x += 11, k++) pts.push([x, k % 2 ? 10 : -10]);
+    q("path", { d: pd(pts), stroke: o, "stroke-width": 11, fill: "none", "stroke-linejoin": "round" }); q("path", { d: pd(pts), stroke: "#ff7a45", "stroke-width": 5, fill: "none", "stroke-linejoin": "round" });
+    q("rect", { x: -80, y: -22, width: 14, height: 44, rx: 3, fill: "#dfe8ee", stroke: o, "stroke-width": 3 }); }
+  else if (dev === "controller") { q("rect", { x: -60, y: -32, width: 120, height: 64, rx: 12, fill: "#2c2f33", stroke: o, "stroke-width": 4 });
+    q("rect", { x: -48, y: -20, width: 66, height: 30, rx: 4, fill: "#120303" }); q("text", { x: -15, y: 2, "text-anchor": "middle", style: "font:700 18px monospace;fill:#ff3b2f" }).textContent = "93.5";
+    q("circle", { cx: 38, cy: -5, r: 8, fill: "#ff7a45", stroke: o, "stroke-width": 2 }); }
+  else if (dev === "hx") { let d = "M-75 0"; for (let k = 0; k < 6; k++) d += ` q12 -30 24 0 t0 0`; q("path", { d: "M-75 0 C-60 -34 -45 34 -30 0 C-15 -34 0 34 15 0 C30 -34 45 34 60 0 L75 0", stroke: o, "stroke-width": 14, fill: "none", "stroke-linecap": "round" });
+    q("path", { d: "M-75 0 C-60 -34 -45 34 -30 0 C-15 -34 0 34 15 0 C30 -34 45 34 60 0 L75 0", stroke: "#f2a46b", "stroke-width": 7, fill: "none", "stroke-linecap": "round" }); }
+  else if (dev === "loop") { q("path", { d: "M-60 30 V-25 H60 V30", stroke: o, "stroke-width": 15, fill: "none", "stroke-linejoin": "round" }); q("path", { d: "M-60 30 V-25 H60 V30", stroke: "#f2a46b", "stroke-width": 7, fill: "none", "stroke-linejoin": "round" });
+    q("circle", { cx: 0, cy: -25, r: 10, fill: "#ffd86b", stroke: o, "stroke-width": 3 }); }
+  else if (dev === "group") { q("rect", { x: -50, y: -40, width: 100, height: 18, rx: 6, fill: "#dfe8ee", stroke: o, "stroke-width": 4 });
+    q("ellipse", { cx: 0, cy: -6, rx: 52, ry: 22, fill: "#dfe8ee", stroke: o, "stroke-width": 4 }); q("rect", { x: -38, y: 8, width: 76, height: 26, rx: 10, fill: "#dfe8ee", stroke: o, "stroke-width": 4 });
+    q("rect", { x: -46, y: 2, width: 92, height: 9, rx: 4, fill: "#ffd86b", stroke: o, "stroke-width": 2 }); }
+  else if (dev === "pump") { q("rect", { x: -58, y: -24, width: 116, height: 48, rx: 12, fill: "#dfe8ee", stroke: o, "stroke-width": 4 });
+    for (let k = 0; k < 7; k++) q("line", { x1: -42 + k * 14, x2: -42 + k * 14, y1: -16, y2: 16, stroke: "#f2a46b", "stroke-width": 5 });
+    q("circle", { cx: 58, cy: -30, r: 11, fill: "#ffd86b", stroke: o, "stroke-width": 3 }); }
+  else if (dev === "brewboiler") { q("rect", { x: -24, y: -44, width: 48, height: 88, rx: 24, fill: "#fff3e0", stroke: o, "stroke-width": 5 }); q("rect", { x: -18, y: -10, width: 36, height: 48, rx: 14, fill: "#ff9f5a", opacity: .8 }); }
+  else if (dev === "water") { q("rect", { x: -40, y: -40, width: 80, height: 80, rx: 12, fill: "#e9f7ff", stroke: o, "stroke-width": 4 }); q("rect", { x: -34, y: -10, width: 68, height: 44, rx: 8, fill: "#9fd8ff" }); }
+  else if (dev === "smart") { q("rect", { x: -64, y: -30, width: 128, height: 60, rx: 10, fill: "#1d2b33", stroke: o, "stroke-width": 4 });
+    q("text", { x: 0, y: 6, "text-anchor": "middle", style: "font:700 17px Fredoka,system-ui;fill:#7fe0c8" }).textContent = "🌿 93 °C"; }
+  else { q("rect", { x: -60, y: -40, width: 120, height: 78, rx: 16, fill: "#9ce9d6", stroke: o, "stroke-width": 4 }); q("rect", { x: -50, y: -30, width: 60, height: 50, rx: 8, fill: "#fff8f0", stroke: o, "stroke-width": 3 });
+    q("rect", { x: 22, y: -18, width: 26, height: 30, rx: 6, fill: "#dfe8ee", stroke: o, "stroke-width": 3 }); }
+  const t = m("text", { x: 0, y: 58, "text-anchor": "middle", style: "font:700 15px Fredoka,system-ui;fill:#4a2c2a" }); t.textContent = label.length > 24 ? label.slice(0, 23) + "…" : label;
+  return g;
 }
+// swap the part right in the machine: drag the old one out to the bin, then the new one into its place
+let swapping = null;
+function fitPart(S, prm, o, dev) {
+  closeModal();
+  const curOpt = prm.opts.find(x => x.cur) || { label: "old part" };
+  const hitEl = HITLIST.find(h => h.getAttribute("data-dev") === dev);
+  let bb = { x: 600, y: 300, width: 200, height: 120 }; try { bb = hitEl.getBBox(); } catch (e) {}
+  const slot = [bb.x + bb.width / 2, bb.y + bb.height / 2], BIN = [300, 712], BOX = [640, 712];
+  const L = el("g", {}, FX);
+  el("rect", { x: 0, y: VY, width: VW, height: VHH, fill: "#4a2c2a", opacity: .32, "pointer-events": "none" }, L);
+  el("rect", { x: bb.x - 8, y: bb.y - 8, width: bb.width + 16, height: bb.height + 16, rx: 18, fill: "#fff", "fill-opacity": .18, stroke: "#7fe0c8", "stroke-width": 5, "stroke-dasharray": "12 8", class: "pulse", "pointer-events": "none" }, L);
+  const binG = el("g", { transform: `translate(${BIN[0]} ${BIN[1]})`, "pointer-events": "none" }, L);
+  el("path", { d: "M-70 -50 H70 L58 60 H-58 Z", fill: "#ffd1dc", stroke: OUT, "stroke-width": 5, "stroke-linejoin": "round" }, binG);
+  el("rect", { x: -80, y: -62, width: 160, height: 16, rx: 6, fill: "#ff7aa2", stroke: OUT, "stroke-width": 4 }, binG);
+  el("text", { x: 0, y: 14, "text-anchor": "middle", style: "font:700 18px Fredoka,system-ui;fill:#4a2c2a" }, binG).textContent = "🗑️ Parts bin";
+  const boxG = el("g", { transform: `translate(${BOX[0]} ${BOX[1]})`, "pointer-events": "none" }, L);
+  el("rect", { x: -100, y: -40, width: 200, height: 96, rx: 10, fill: "#f6c48f", stroke: OUT, "stroke-width": 5 }, boxG);
+  el("path", { d: "M-100 -40 L-80 -66 H80 L100 -40", fill: "#e9a86e", stroke: OUT, "stroke-width": 5, "stroke-linejoin": "round" }, boxG);
+  el("text", { x: 0, y: 34, "text-anchor": "middle", style: "font:700 17px Fredoka,system-ui;fill:#4a2c2a" }, boxG).textContent = "📦 New part";
+  const mk = (label, at) => { const g = partIcon(dev, label, L); const ob = { g, x: at[0], y: at[1], set(nx, ny) { this.x = nx; this.y = ny; g.setAttribute("transform", `translate(${nx} ${ny})`); } }; ob.set(...at); return ob; };
+  const oldP = mk(curOpt.label, slot);
+  const newP = mk(o.label, [BOX[0], BOX[1] - 92]); newP.g.style.opacity = .45;
+  swapping = { S, o, dev, L, oldP, newP, slot, BIN, BOX, step: 1 };
+  const grab = (ob, kind) => ob.g.addEventListener("pointerdown", (e) => { if ((kind === "old" && swapping.step !== 1) || (kind === "new" && swapping.step !== 2)) return;
+    e.preventDefault(); e.stopPropagation(); const [x, y] = toSvg(e); dragging = { obj: ob, kind: "part_" + kind, dx: ob.x - x, dy: ob.y - y, from: [ob.x, ob.y] }; $("m").setPointerCapture(e.pointerId); });
+  grab(oldP, "old"); grab(newP, "new");
+  swapAsk();
+  // a cancel button and, at the end, the switch-on button
+  const bar = document.createElement("div"); bar.id = "swapBar";
+  bar.style.cssText = "position:absolute;right:12px;bottom:12px;z-index:6;display:flex;gap:8px";
+  bar.innerHTML = `<button class="btn" id="swCancel">✕ Cancel</button><button class="btn pri" id="swOn" disabled>🔌 Switch on</button>`;
+  $("cmp").appendChild(bar);
+  $("swCancel").onclick = endSwap;
+  $("swOn").onclick = () => { $("swOn").disabled = true; $("swOn").textContent = "Rebuilding the machine…"; send({ type: "swap", changes: o.ch }); };
+}
+function swapAsk() {
+  const s = swapping; if (!s) return;
+  if (s.step === 1) ask(`🔧 Step 1: drag the old <b>${s.S.name.toLowerCase()}</b> out of the machine into the parts bin`, s.slot[0], s.slot[1] - 70);
+  else if (s.step === 2) ask(`📦 Step 2: drag the new part into the machine`, s.BOX[0], s.BOX[1] - 170);
+  else ask(`🔌 Step 3: press <b>Switch on</b> (bottom right). The machine starts cold, so the morning begins again.`, s.slot[0], s.slot[1] - 70);
+}
+function swapDrop(d) {
+  const s = swapping, at = [d.obj.x, d.obj.y];
+  if (d.kind === "part_old" && near(at, s.BIN, 130)) { s.oldP.g.remove(); s.step = 2; s.newP.g.style.opacity = 1; swapAsk(); return true; }
+  if (d.kind === "part_new" && near(at, s.slot, Math.max(110, 0.6 * Math.hypot(30, 30)))) { s.newP.set(...s.slot); s.step = 3; $("swOn").disabled = false; swapAsk(); return true; }
+  d.obj.set(...d.from); return true;
+}
+function endSwap() { if (!swapping) return; swapping.L.remove(); const b = $("swapBar"); if (b) b.remove(); swapping = null; if (MODE === "free") updatePrompt(); else ask(null); }
 
 // =====================================================================
 // TIMELINE AND LIVE CHARTS
@@ -191,7 +252,7 @@ function frame(now) {
     T += rate * dt; if (T >= D.tend) { T = D.tend; playing = false; setPlayBtn(); } }
   draw(T, dt); if (MODE === "free" && G.state !== "replay") updatePromptPos(); requestAnimationFrame(frame);
 }
-function updatePromptPos() { if (!frame._n || performance.now() - frame._n > 400) { frame._n = performance.now(); if (!prompt.classList.contains("hide")) updatePrompt(); } }
+function updatePromptPos() { if (swapping) return; if (!frame._n || performance.now() - frame._n > 400) { frame._n = performance.now(); if (!prompt.classList.contains("hide")) updatePrompt(); } }
 playBtn.onclick = () => {
   if (MODE === "free") {
     if (G.state === "intro") { G.running = true; setState("warm"); }
