@@ -3,26 +3,30 @@
 // COMPARISON SLIDER (only the round handle drags it, so the rest of the window is free for the game)
 // =====================================================================
 let split = 0.5;
-function setSplit(f) {
-  split = clamp(f, 0, 1); const x = split * VW;
-  $("realClipRect").setAttribute("x", x.toFixed(1)); $("realClipRect").setAttribute("width", (VW - x).toFixed(1));
-  $("cuteClipRect").setAttribute("width", x.toFixed(1));
+function setSplit(f, post) {
+  split = clamp(f, 0, 1);
+  // the clip line follows the current view, so it stays under the handle when the window is zoomed in
+  const vb = $("m").viewBox.baseVal, x = vb.x + split * vb.width;
+  $("realClipRect").setAttribute("x", x.toFixed(1)); $("realClipRect").setAttribute("width", Math.max(0, VW + 10 - x).toFixed(1));
+  $("cuteClipRect").setAttribute("x", "-10"); $("cuteClipRect").setAttribute("width", Math.max(0, x + 10).toFixed(1));
   $("divider").style.left = (split * 100) + "%";
   const W = $("cmp").clientWidth || 1, px = split * W;
   $("handle").style.left = clamp(-26, 6 - px, W - px - 54) + "px";
   $("sideL").style.opacity = split < 0.12 ? 0 : 1; $("sideR").style.opacity = split > 0.88 ? 0 : 1;
   $("handle").setAttribute("aria-valuenow", Math.round(split * 100));
+  if (post) { try { parent.postMessage({ kind: "split", v: split }, "*"); } catch (err) {} }   // remembered when the machine is rebuilt
 }
+window.addEventListener("message", (ev) => { const m = ev.data || {}; if (m.kind === "setSplit" && typeof m.v === "number") setSplit(m.v); });
 { const h = $("handle"), cmp = $("cmp"); let drag = false;
-  const at = (e) => { const r = cmp.getBoundingClientRect(); setSplit((e.clientX - r.left) / r.width); };
+  const at = (e) => { const r = cmp.getBoundingClientRect(); setSplit((e.clientX - r.left) / r.width, true); };
   h.addEventListener("pointerdown", (e) => { drag = true; h.setPointerCapture(e.pointerId); e.preventDefault(); });
   h.addEventListener("pointermove", (e) => { if (drag) at(e); });
   h.addEventListener("pointerup", () => { drag = false; });
   h.setAttribute("role", "slider"); h.setAttribute("aria-valuemin", 0); h.setAttribute("aria-valuemax", 100);
   h.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") { setSplit(split - .05); e.preventDefault(); e.stopPropagation(); }
-    if (e.key === "ArrowRight") { setSplit(split + .05); e.preventDefault(); e.stopPropagation(); }
-    if (e.key === "Home") { setSplit(0); e.preventDefault(); } if (e.key === "End") { setSplit(1); e.preventDefault(); } });
+    if (e.key === "ArrowLeft") { setSplit(split - .05, true); e.preventDefault(); e.stopPropagation(); }
+    if (e.key === "ArrowRight") { setSplit(split + .05, true); e.preventDefault(); e.stopPropagation(); }
+    if (e.key === "Home") { setSplit(0, true); e.preventDefault(); } if (e.key === "End") { setSplit(1, true); e.preventDefault(); } });
   setSplit(0.5); }
 
 // =====================================================================

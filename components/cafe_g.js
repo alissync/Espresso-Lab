@@ -93,7 +93,7 @@ function setView(x, y, w, h) { $("m").setAttribute("viewBox", `${x.toFixed(1)} $
 function animView(to, ms, done) {
   const vb = $("m").getAttribute("viewBox").split(/\s+/).map(Number), t0 = performance.now();
   const step = (now) => { const f = clamp((now - t0) / ms, 0, 1), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
-    setView(...vb.map((v, i) => v + (to[i] - v) * e)); if (f < 1) requestAnimationFrame(step); else if (done) done(); };
+    setView(...vb.map((v, i) => v + (to[i] - v) * e)); setSplit(split); if (f < 1) requestAnimationFrame(step); else if (done) done(); };
   requestAnimationFrame(step);
 }
 function openSwap(dev) {

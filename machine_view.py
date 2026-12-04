@@ -157,10 +157,13 @@ export default function(c) {
     fr.style.cssText = 'width:100%;border:0;display:block;height:' + (data.h0 || 900) + 'px';
     fr.setAttribute('title', data.title || 'Espresso machine');
     fr.srcdoc = data.html;
+    // put the cute/real slider back where the player left it before the machine was rebuilt
+    fr.addEventListener('load', () => { if (typeof window.__espressoSplit === 'number') fr.contentWindow.postMessage({ kind: 'setSplit', v: window.__espressoSplit }, '*'); });
     parentElement.appendChild(fr);
   }
   const on = (e) => { if (e.source !== fr.contentWindow) return; const m = e.data || {};
     if (m.kind === 'h' && m.h > 50) fr.style.height = (m.h + 8) + 'px';
+    else if (m.kind === 'split') window.__espressoSplit = m.v;
     else if (m.kind === 'ev') setTriggerValue('event', m.ev); };
   window.addEventListener('message', on);
   return () => window.removeEventListener('message', on);
