@@ -108,19 +108,36 @@ function openSwap(dev) {
   animView([clamp(cx - w / 2, 0, VW - w), clamp(cy - h / 2, VY, VY + VHH - h), w, h], 500);
   const tray = document.createElement("div"); tray.id = "tray";
   tray.innerHTML = `<div class="trh"><b>${S.icon} ${S.name}</b><span>${S.desc} <b>Drag a part onto the machine to fit it.</b> Hover to see its pros and cons.</span>
-      <button class="btn" id="trX">✕ Done</button></div>` +
+      <button class="btn" id="trC" style="display:none">↺ Undo all</button><button class="btn pri" id="trX">✕ Done</button></div>` +
     S.params.map((q, pi) => `<div class="trr"><div class="trl">${q.label}</div><div class="tro">` + q.opts.map((o, oi) =>
       `<div class="oc ${o.cur ? "cur" : ""}" data-p="${pi}" data-o="${oi}">${o.cur ? '<span class="cb">fitted now</span>' : ""}${optArt(q.key, Object.values(o.ch)[0])}
         <div class="ol">${o.label}</div><div class="os">${o.ok.map((v, j) => `<span style="opacity:${v ? 1 : .25}">${CRIT[j][0]}</span>`).join("")}</div></div>`).join("") + `</div></div>`).join("");
   $("cmp").appendChild(tray);
   const tip = document.createElement("div"); tip.id = "ocTip"; $("cmp").appendChild(tip);
   $("trX").onclick = closeSwap;
+  $("trC").onclick = () => { swapping.pending = {}; if (swapping.kept) { swapping.kept.remove(); swapping.kept = null; }
+    $("tray").querySelector(".trh span").innerHTML = "Changes undone. Drag a part onto the machine to fit it."; refreshTray(); };
   tray.querySelectorAll(".oc").forEach(c => {
     const o = S.params[+c.dataset.p].opts[+c.dataset.o];
     c.addEventListener("mouseenter", () => showTip(c, o, S));
     c.addEventListener("mouseleave", () => { tip.style.display = "none"; });
-    if (!o.cur) c.addEventListener("pointerdown", (e) => dragOpt(e, c, o, S));
+    c.addEventListener("pointerdown", (e) => { if (!c.classList.contains("cur")) dragOpt(e, c, o, S); });
   });
+  swapping.pending = {}; swapping.kept = null;
+  refreshTray();
+}
+// which option is in the machine right now: the original part, or one the player has dropped in
+const optKey = (o) => o.ch.arch !== undefined ? "arch" : Object.keys(o.ch)[0];
+const isFitted = (o) => { const p = swapping.pending, k = optKey(o); return k in p ? p[k] === o.ch[k] : o.cur; };
+function refreshTray() {
+  const S = swapping.S, n = Object.keys(swapping.pending).length;
+  $("tray").querySelectorAll(".oc").forEach(c => {
+    const o = S.params[+c.dataset.p].opts[+c.dataset.o], on = isFitted(o), isNew = on && !o.cur;
+    c.classList.toggle("cur", on); c.classList.toggle("new", isNew);
+    let bd = c.querySelector(".cb"); if (on && !bd) { bd = document.createElement("span"); bd.className = "cb"; c.prepend(bd); }
+    if (bd) { if (on) bd.textContent = isNew ? "✓ just fitted" : "fitted now"; else bd.remove(); } });
+  $("trX").textContent = n ? `✅ Done: switch on with ${n} new part${n > 1 ? "s" : ""}` : "✕ Done";
+  $("trC").style.display = n ? "" : "none";
 }
 function showTip(c, o, S) {
   const tip = $("ocTip"), cur = S.cur, cr = c.getBoundingClientRect(), sr = $("cmp").getBoundingClientRect();
@@ -146,22 +163,32 @@ function dragOpt(e, c, o, S) {
 }
 function fit(o, S) {
   const { bb, dev } = swapping, cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
-  const curOpt = S.params.flatMap(q => q.opts).find(x => x.cur && Object.keys(x.ch)[0] === Object.keys(o.ch)[0]) || { label: "old part" };
-  const L = el("g", {}, FX); swapping.L = L;
-  const oldI = partIcon(dev, curOpt.label, L), newI = partIcon(dev, o.label, L);
+  const k = optKey(o), prev = S.params.flatMap(q => q.opts).find(x => optKey(x) === k && isFitted(x)) || { label: "old part" };
+  const L = swapping.L || (swapping.L = el("g", {}, FX));
+  if (swapping.kept) swapping.kept.remove();
+  const oldI = partIcon(dev, prev.label, L), newI = partIcon(dev, o.label, L);
+  newI.style.pointerEvents = "none"; oldI.style.pointerEvents = "none";
   oldI.setAttribute("transform", `translate(${cx} ${cy}) scale(.8)`); newI.setAttribute("transform", `translate(${cx} ${cy}) scale(.1)`); newI.style.opacity = 0;
   const t0 = performance.now();
   const anim = (now) => { const f = clamp((now - t0) / 900, 0, 1);
     oldI.setAttribute("transform", `translate(${cx + f * 260} ${cy - Math.sin(f * Math.PI) * 120 + f * 140}) rotate(${f * 40}) scale(${.8 - f * .4})`); oldI.style.opacity = 1 - f;
     const g2 = clamp((f - .35) / .65, 0, 1); newI.setAttribute("transform", `translate(${cx} ${cy}) scale(${.1 + g2 * .75})`); newI.style.opacity = g2;
-    if (f < 1) requestAnimationFrame(anim); };
+    if (f < 1) requestAnimationFrame(anim); else oldI.remove(); };
   requestAnimationFrame(anim);
-  $("tray").querySelector(".trh span").innerHTML = `✅ <b>${o.label}</b> fitted! The old part is out. Switching the machine back on: it starts cold, so the morning begins again…`;
-  $("tray").querySelectorAll(".oc").forEach(c => c.style.pointerEvents = "none");
-  setTimeout(() => send({ type: "swap", changes: o.ch }), 1100);
+  swapping.kept = newI;
+  Object.assign(swapping.pending, o.ch);
+  if (o.cur) for (const kk of Object.keys(o.ch)) delete swapping.pending[kk];      // dragged the original part back in
+  $("tray").querySelector(".trh span").innerHTML = `✅ <b>${o.label}</b> is in. Keep swapping, or press <b>Done</b> to switch the machine on with your new parts.`;
+  refreshTray();
 }
 function closeSwap() {
   if (!swapping) return;
+  const ch = swapping.pending || {};
+  if (Object.keys(ch).length) {
+    $("trX").disabled = true; $("trX").textContent = "🔌 Switching on…";
+    $("tray").querySelector(".trh span").innerHTML = "Rebuilding the machine with your new parts. It starts cold, so the morning begins again…";
+    send({ type: "swap", changes: ch }); return;
+  }
   swapping.hitEl.classList.remove("flash"); if (swapping.L) swapping.L.remove();
   ["tray", "ocTip"].forEach(id => { const e = $(id); if (e) e.remove(); });
   animView([0, VY, VW, VHH], 450, () => { LC.style.display = LR.style.display = labelsOn ? "" : "none"; $("tip").style.display = MODE === "plain" ? "none" : ""; });
