@@ -150,13 +150,13 @@ hit("pump", "rect", { x: PUMP.x - 4, y: PUMP.y - 20, width: PUMP.w + 30, height:
 if (R_RET) hit("loop", "path", { d: pd(R_RET), "stroke-width": 26, style: "fill:none" });
 hit("group", "rect", { x: GP(868, 230)[0], y: GP(868, 230)[1], width: 175, height: 225, rx: 26 });
 if (DUAL) hit("brewboiler", "rect", { x: BB.x - 6, y: BB.y - 6, width: BB.w + 12, height: BB.h + 12, rx: 38 });
-hit("machine", "rect", { x: 976, y: 100, width: 128, height: 38, rx: 16 });
+hit("machine", "rect", { x: 976, y: 86, width: 128, height: 31, rx: 14 });
 if (P.screen) hit("smart", "rect", { x: SCR.x - 4, y: SCR.y - 4, width: SCR.w + 8, height: SCR.h + 8, rx: 14 });
 else { const g = el("g", {}, CU); el("rect", { x: SCR.x, y: SCR.y, width: SCR.w, height: SCR.h, rx: 12, fill: "none", stroke: "#c9a99a", "stroke-width": 3, "stroke-dasharray": "6 6" }, g);
   el("text", { x: SCR.x + SCR.w / 2, y: SCR.y + 39, "text-anchor": "middle", class: "lab", style: "font-size:14px;fill:#a7867a" }, g).textContent = "🌿 smart features";
   hit("smart", "rect", { x: SCR.x - 4, y: SCR.y - 4, width: SCR.w + 8, height: SCR.h + 8, rx: 14 }); }
 HITS.addEventListener("click", (e) => { const dev = e.target.getAttribute && e.target.getAttribute("data-dev"); if (!dev || dragging || swapping) return;
-  if (MODE === "challenge") { e.target.classList.add("inspected"); send({ type: "inspect", dev }); toast(`🔎 Inspecting the ${D.swap[dev].name.toLowerCase()}… see the readings below the machine.`); }
+  if (MODE === "challenge") { e.target.classList.add("inspected"); inspect(dev, e.target); }
   else openSwap(dev); });
 function toast(msg) { const tp = $("tip"); tp.textContent = msg; tp.style.background = "#fffbe8"; clearTimeout(toast._t);
   toast._t = setTimeout(() => { tp.textContent = MODE === "challenge" ? "🔎 Click a part to inspect it" : "🔧 Click any part of the machine to swap it"; tp.style.background = ""; }, 4000); }
@@ -174,3 +174,17 @@ ring.style.display = "none";
 const thermo = el("g", { opacity: 0, "pointer-events": "none" }, FX);
 el("rect", { x: -54, y: -22, width: 108, height: 40, rx: 12, fill: "#fff", stroke: OUT, "stroke-width": 3 }, thermo);
 const thermoT = el("text", { x: 0, y: 6, "text-anchor": "middle", style: "font:700 18px Fredoka,system-ui;fill:#4a2c2a" }, thermo);
+
+// challenge mode: a reading card pops up next to the part you clicked
+function inspect(dev, target) {
+  let box = $("insp"); if (!box) { box = document.createElement("div"); box.id = "insp"; $("cmp").appendChild(box); }
+  const items = (D.readings || {})[dev] || [], name = D.swap[dev] ? D.swap[dev].name : dev;
+  box.innerHTML = `<button class="x" id="inspX" style="width:28px;height:28px;top:6px;right:6px">✕</button><b>🔎 ${D.swap[dev] ? D.swap[dev].icon : ""} ${name}</b>` +
+    (items.length ? items.map(r => `<div class="ir">${items.length > 1 ? `<b>${r.title}.</b> ` : ""}${r.text}</div>`).join("") : `<div class="ir">Nothing unusual to measure here.</div>`);
+  const r = target.getBoundingClientRect(), c = $("cmp").getBoundingClientRect();
+  box.style.display = "block";
+  const bw = box.offsetWidth, bh = box.offsetHeight;
+  let x = r.right - c.left + 12; if (x + bw > c.width - 8) x = r.left - c.left - bw - 12; x = clamp(x, 8, c.width - bw - 8);
+  box.style.left = x + "px"; box.style.top = clamp(r.top - c.top + r.height / 2 - bh / 2, 50, c.height - bh - 8) + "px";
+  $("inspX").onclick = () => { box.style.display = "none"; };
+}

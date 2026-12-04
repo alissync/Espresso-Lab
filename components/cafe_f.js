@@ -49,15 +49,15 @@ function updatePrompt() {
     case "intro": ask("Press ▶ to switch the machine on", 560, 300); break;
     case "warm": ask(null); break;
     case "await_cup": ask(`☕ ${G.k === 0 ? "Ready! " : ""}Order ${G.k + 1}: <b>${DR[o.drink].name}</b> for ${o.name}.<br>Drag a cup onto the drip tray under the group.`, ST.group[0] - 60, 440, [ST.stack[0] + 6, ST.stack[1] - 90, 60]); break;
-    case "await_lever": ask("Pull the lever to brew!", GP(1046, 192)[0], GP(1046, 192)[1] - 24, [...GP(1040, 200), 32]); break;
+    case "await_lever": ask("Drag the lever down to brew!", GP(1046, 192)[0], GP(1046, 192)[1] - 24, [...GP(1040, 200), 32]); break;
     case "shot": ask(null); break;
     case "await_tap_move": ask("Americano: drag the cup under the hot-water tap", TAP[0], 420, [TAP[0], 560, 46]); break;
-    case "await_tap": ask("Turn the blue tap to add hot water", TAP[0] - 26, 426, [TAP[0] - 26, 448, 22]); break;
+    case "await_tap": ask("Turn the blue tap: drag it to add hot water", TAP[0] - 26, 426, [TAP[0] - 26, 448, 22]); break;
     case "await_milk": ask(`Click the milk jug to pick <b>${MK[o.milk].name.toLowerCase()}</b>`, ST.jugHome[0] - 200, ST.jugHome[1] - 20, [ST.jugHome[0], ST.jugHome[1] - 46, 58]); break;
     case "await_jug": ask("Drag the jug up under the steam wand", WAND_X, 440, [ST.wand[0], ST.wand[1] - 46, 56]); break;
-    case "await_steam": ask("Turn the steam knob to start steaming", WAND_X, WAND_TOP - 6, [WAND_X, WAND_TOP + 22, 28]); break;
+    case "await_steam": ask("Turn the steam knob: drag it sideways to start steaming", WAND_X, WAND_TOP - 6, [WAND_X, WAND_TOP + 22, 28]); break;
     case "steam_wait": ask("Single boiler: waiting for it to heat up to steam temperature…", WAND_X, WAND_TOP - 6); break;
-    case "steaming": { const m = MK[G.milk]; ask(`Stop between <b>${m.lo}–${m.hi} °C</b>! Click the knob to stop.`, WAND_X, WAND_TOP - 6, [WAND_X, WAND_TOP + 22, 28]); break; }
+    case "steaming": { const m = MK[G.milk]; ask(`Stop between <b>${m.lo}–${m.hi} °C</b>! Drag the knob back to stop.`, WAND_X, WAND_TOP - 6, [WAND_X, WAND_TOP + 22, 28]); break; }
     case "await_pour": ask("Drag the jug over to the cup to pour", ST.wand[0] + 20, 470, [cupPos[0], cupPos[1] - 40, 52]); break;
     case "await_serve": ask(`Drag the drink to the 🛎️ Pick-up for ${o.name}`, 1360, 650, [ST.serve[0], ST.serve[1], 48]); break;
     default: ask(null);
@@ -105,11 +105,20 @@ function placeCup() {
   CUP.hide(false); CUP.set(...ST.group); G.cupAt = "group"; G.coffee = G.water = G.milkIn = 0; G.art = false; refreshCup();
   STACK.forEach((c, i) => c.hide(i >= (G.stackLeft ?? 4)));
   const a = D.at[G.k]; T = a - 1.5;
-  setState("await_lever", ["👍", "Cup in place", `Customers are here! It's ${fmt(a)} on the café clock. Pull the lever to start the pump.`]);
+  setState("await_lever", ["👍", "Cup in place", `Customers are here! It's ${fmt(a)} on the café clock. Drag the lever down to start the pump.`]);
 }
 function refreshCup() { cupFill(G.coffee, G.water, G.milkIn, G.art, G.coffee > .3); }
 
 // ---------- clicks on the machine ----------
+// the lever, the steam knob and the tap are worked by dragging them (a plain click does nothing)
+function dragAct(elm, minMove) {
+  elm.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); e.stopPropagation(); const s = toSvg(e); let fired = false;
+    const mv = (ev) => { if (fired) return; const q = toSvg(ev); if (Math.hypot(q[0] - s[0], q[1] - s[1]) > minMove) { fired = true; elm.dispatchEvent(new Event("click")); } };
+    const up = () => { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); };
+    document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up); });
+}
+for (const k of ["lever", "knob", "tap"]) { dragAct(ACT[k], 22); ACT[k].addEventListener("click", (e) => { if (e.isTrusted) e.stopImmediatePropagation(); }, true); }
 ACT.lever.addEventListener("click", () => { if (G.state === "await_lever") { G.leverDown = true; T = D.at[G.k]; G.running = true; G.rate = 3;
   setState("shot", null); } });
 ACT.tap.addEventListener("click", () => { if (G.state !== "await_tap") return; const e = EV[G.k]; T = e.hw[0]; G.hwOn = true; G.running = true; G.rate = 3; setState("hw"); });
@@ -129,22 +138,57 @@ JUG.r.g.addEventListener("click", () => { if (G.state === "await_milk") openMilk
 const modal = $("modal"), card = $("card");
 function openModal(html) { card.innerHTML = html; modal.classList.add("on"); }
 function closeModal() { modal.classList.remove("on"); card.innerHTML = ""; }
+// a little gable-top milk carton
+function cartonSVG(k, m, w = 92) {
+  const band = { whole: "#3d9be0", skim: "#7fd8c3", oat: "#e0a800" }[k] || "#ff7aa2";
+  return `<svg viewBox="0 0 92 130" width="${w}" height="${w * 130 / 92}">
+    <path d="M14 36 L46 10 L78 36 Z" fill="#f4efe6" stroke="#4a2c2a" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="40" y="2" width="12" height="12" rx="2" fill="#f4efe6" stroke="#4a2c2a" stroke-width="3"/>
+    <rect x="14" y="36" width="64" height="88" rx="6" fill="#fff" stroke="#4a2c2a" stroke-width="4"/>
+    <rect x="14" y="58" width="64" height="26" fill="${band}"/>
+    <text x="46" y="76" text-anchor="middle" style="font:700 12px Fredoka,system-ui;fill:#fff">${m.name.split(" ")[0].toUpperCase()}</text>
+    <circle cx="30" cy="102" r="5" fill="#4a2c2a"/><circle cx="62" cy="102" r="5" fill="#4a2c2a"/><path d="M38 110 q8 6 16 0" stroke="#4a2c2a" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <text x="46" y="52" text-anchor="middle" style="font-size:14px">${m.icon}</text></svg>`;
+}
 function openMilk() {
   const o = orderOf(G.k);
   openModal(`<button class="x" id="mx">✕</button><h3>🥛 Fill the milk jug</h3><p class="sub">${o.name} ordered a <b>${DR[o.drink].name}</b> with <b>${MK[o.milk].name.toLowerCase()}</b>
-    (${o.milk_g} g). Drag a carton into the jug, or click it.</p>
-    <div class="cartons">${Object.entries(MK).map(([k, m]) => `<div class="carton" data-k="${k}"><div class="pic">${m.icon}</div><b>${m.name}</b>
-      <small>Specific heat ${m.cp.toFixed(2)} kJ/kg·K · steam to ${m.lo}–${m.hi} °C</small><small style="margin-top:4px">${m.note}</small></div>`).join("")}</div>
-    <div class="dropz" id="dz">🫗 Drop the milk in the jug</div>`);
+    (${o.milk_g} g). Drag a carton over the jug to pour it in.</p>
+    <div style="display:flex;gap:24px;align-items:flex-end;justify-content:center;flex-wrap:wrap">
+      <div class="cartons" style="margin:0">${Object.entries(MK).map(([k, m]) => `<div class="carton" data-k="${k}" title="${m.note}">${cartonSVG(k, m)}<b>${m.name}</b>
+        <small>${m.cp.toFixed(2)} kJ/kg·K · steam to ${m.lo}–${m.hi} °C</small></div>`).join("")}</div>
+      <div class="dropz" id="dz" style="width:190px;height:220px;margin:0;position:relative;border-radius:24px">
+        <svg viewBox="0 0 190 220" width="190" height="220" style="position:absolute;inset:0">
+          <defs><clipPath id="jIn"><path d="M48 92 L142 92 L132 196 Q131 202 124 202 L66 202 Q59 202 58 196 Z"/></clipPath></defs>
+          <g id="pourC" opacity="0"></g>
+          <path id="pourS" d="M118 70 Q112 90 100 130" stroke="#fffdf6" stroke-width="9" fill="none" stroke-linecap="round" opacity="0"/>
+          <path d="M44 88 L146 88 L160 76 L150 100 L134 198 Q133 206 124 206 L66 206 Q57 206 56 198 Z" fill="#e7eef2" fill-opacity=".6" stroke="#4a2c2a" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M46 108 q-30 6 -26 40 q4 22 26 22" stroke="#4a2c2a" stroke-width="9" fill="none" stroke-linecap="round"/>
+          <g clip-path="url(#jIn)"><rect id="jMilk" x="40" y="202" width="110" height="0" fill="#fffdf6"/></g>
+          <text id="dzT" x="95" y="150" text-anchor="middle" style="font:700 14px Fredoka,system-ui;fill:#e0577f">drop here</text>
+        </svg></div></div>`);
   $("mx").onclick = closeModal;
   card.querySelectorAll(".carton").forEach(c => {
-    c.addEventListener("click", () => pickMilk(c.dataset.k));
     c.addEventListener("pointerdown", (e) => { e.preventDefault(); const ghost = c.cloneNode(true); ghost.classList.add("drag"); document.body.appendChild(ghost);
-      const mv = (ev) => { ghost.style.left = (ev.clientX - 75) + "px"; ghost.style.top = (ev.clientY - 50) + "px";
-        const r = $("dz").getBoundingClientRect(); $("dz").classList.toggle("hot", ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom); };
-      const up = (ev) => { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); ghost.remove();
-        const r = $("dz").getBoundingClientRect(); if (ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom) pickMilk(c.dataset.k); };
+      const inZ = (ev) => { const r = $("dz").getBoundingClientRect(); return ev.clientX > r.left - 30 && ev.clientX < r.right + 30 && ev.clientY > r.top - 60 && ev.clientY < r.bottom; };
+      const mv = (ev) => { ghost.style.left = (ev.clientX - 75) + "px"; ghost.style.top = (ev.clientY - 70) + "px"; ghost.style.transform = inZ(ev) ? "rotate(-35deg)" : "rotate(-4deg)"; $("dz").classList.toggle("hot", inZ(ev)); };
+      const up = (ev) => { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); ghost.remove(); $("dz").classList.remove("hot");
+        if (inZ(ev)) pourMilk(c.dataset.k); };
       mv(e); document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up); }); });
+}
+// the carton tips over the jug and the milk pours in
+function pourMilk(k) {
+  const m = MK[k], o = orderOf(G.k), lvl = Math.min(1, .35 + o.milk_g / 300);
+  card.querySelectorAll(".carton").forEach(c => c.style.pointerEvents = "none");
+  const pc = $("pourC"); pc.innerHTML = `<g transform="translate(118 34) rotate(-120) translate(-46 -65) scale(.6)">${cartonSVG(k, m).replace(/<\/?svg[^>]*>/g, "")}</g>`;
+  pc.setAttribute("opacity", 1); $("dzT").textContent = ""; $("pourS").setAttribute("stroke", m.color); $("jMilk").setAttribute("fill", m.color);
+  const t0 = performance.now();
+  const step = (now) => { const f = clamp((now - t0) / 1600, 0, 1);
+    $("pourS").setAttribute("opacity", f < .92 ? 1 : 0);
+    const h = 104 * lvl * f; $("jMilk").setAttribute("y", 202 - h); $("jMilk").setAttribute("height", h);
+    $("pourS").setAttribute("d", `M118 70 Q110 ${90 + 20 * f} 100 ${196 - h}`);
+    if (f < 1) requestAnimationFrame(step); else setTimeout(() => pickMilk(k), 350); };
+  requestAnimationFrame(step);
 }
 function pickMilk(k) {
   const o = orderOf(G.k); G.milk = k; closeModal(); jugFill(Math.min(1, .35 + o.milk_g / 300), 0, MK[k].color, false);
@@ -155,31 +199,54 @@ function pickMilk(k) {
 // ---------- pouring and latte art (zoomed in on the cup) ----------
 function pour() {
   const o = orderOf(G.k), m = MK[G.milk], ok = G.milkT >= m.lo - 2 && G.milkT <= m.hi + 2, right = G.milk === o.milk;
-  const heart = ok && right, foamy = o.drink === "cappuccino";
+  const heart = ok && right, foamy = o.drink === "cappuccino", mc = m.color;
   setState("pouring");
   openModal(`<h3>🎨 Pouring the ${DR[o.drink].name.toLowerCase()}</h3><p class="sub">Milk at ${G.milkT.toFixed(0)} °C · ${m.name}</p>
-   <svg viewBox="0 0 400 300" style="max-width:420px;margin:0 auto">
-    <defs><clipPath id="cupTop"><circle cx="200" cy="170" r="110"/></clipPath></defs>
-    <circle cx="200" cy="170" r="128" fill="#fff" stroke="#4a2c2a" stroke-width="8"/>
-    <path d="M318 150 q50 0 46 30 q-4 22 -40 18" stroke="#4a2c2a" stroke-width="16" fill="none" stroke-linecap="round"/>
-    <g clip-path="url(#cupTop)"><circle cx="200" cy="170" r="110" fill="#9a5a32"/><circle cx="200" cy="170" r="110" fill="url(#crem)"/>
-     <circle id="blob" cx="200" cy="175" r="0" fill="${m.color}"/>
-     <path id="heart" d="M200 230 C130 180 140 110 185 125 C195 128 200 140 200 148 C200 140 205 128 215 125 C260 110 270 180 200 230 Z" fill="${m.color}" opacity="0"/>
-     <path id="line" d="M200 95 L200 235" stroke="#9a5a32" stroke-width="5" opacity="0"/></g>
-    <radialGradient id="crem"><stop offset="0" stop-color="#c98a55"/><stop offset="1" stop-color="#6b3a1f"/></radialGradient>
-    <path id="stream" d="M200 0 L200 170" stroke="${m.color}" stroke-width="12" stroke-linecap="round" opacity=".95"/>
-   </svg><p id="artTxt" style="text-align:center;font-weight:700;font-size:18px;margin:4px 0 0"></p>`);
-  const t0 = performance.now();
-  const anim = (now) => { const f = clamp((now - t0) / 2600, 0, 1);
-    const b = card.querySelector("#blob"); if (!b) return;
-    b.setAttribute("r", (heart ? 70 : 95) * Math.min(1, f * 1.4));
-    if (f > .55 && heart) { b.setAttribute("opacity", Math.max(0, 1 - (f - .55) * 3)); card.querySelector("#heart").setAttribute("opacity", Math.min(1, (f - .55) * 3));
-      card.querySelector("#line").setAttribute("opacity", f > .85 ? .8 : 0); }
-    card.querySelector("#stream").setAttribute("opacity", f < .9 ? .95 : 0);
+   <svg viewBox="0 0 400 320" style="max-width:440px;display:block;margin:0 auto">
+    <defs><clipPath id="cupTop"><circle cx="200" cy="180" r="110"/></clipPath>
+      <radialGradient id="crem"><stop offset="0" stop-color="#d79a5e"/><stop offset=".7" stop-color="#9a5a32"/><stop offset="1" stop-color="#6b3a1f"/></radialGradient></defs>
+    <circle cx="200" cy="180" r="128" fill="#fff" stroke="#4a2c2a" stroke-width="8"/>
+    <path d="M318 160 q50 0 46 30 q-4 22 -40 18" stroke="#4a2c2a" stroke-width="16" fill="none" stroke-linecap="round"/>
+    <g clip-path="url(#cupTop)"><circle cx="200" cy="180" r="110" fill="url(#crem)"/>
+      <circle id="base" cx="200" cy="190" r="0" fill="${mc}" opacity=".55"/>
+      <g id="swirl"></g>
+      <g id="hearts" opacity="0">
+        <path d="M200 262 C110 205 118 112 178 120 C192 122 200 138 200 150 C200 138 208 122 222 120 C282 112 290 205 200 262 Z" fill="${mc}"/>
+        <path d="M200 236 C138 196 146 136 184 142 C194 144 200 154 200 162 C200 154 206 144 216 142 C254 136 262 196 200 236 Z" fill="#c98a55" opacity=".55"/>
+        <path d="M200 222 C152 190 158 150 188 155 C196 157 200 164 200 170 C200 164 204 157 212 155 C242 150 248 190 200 222 Z" fill="${mc}"/>
+        <path d="M200 206 C168 184 172 164 192 168 C197 169 200 174 200 178 C200 174 203 169 208 168 C228 164 232 184 200 206 Z" fill="#c98a55" opacity=".45"/>
+        <path d="M200 196 C178 182 182 170 195 173 C198 174 200 177 200 180 C200 177 202 174 205 173 C218 170 222 182 200 196 Z" fill="${mc}"/></g>
+      <path id="line" d="M200 96 L200 96" stroke="${mc}" stroke-width="7" stroke-linecap="round"/></g>
+    <g id="jugT"><path d="M150 -20 L250 -20 L262 -30 L256 -8 L246 40 L154 40 Z" fill="#dfe8ee" stroke="#4a2c2a" stroke-width="5" stroke-linejoin="round"/></g>
+    <path id="stream" d="M200 30 L200 180" stroke="${mc}" stroke-width="10" stroke-linecap="round"/>
+   </svg><p id="artTxt" style="text-align:center;font-weight:700;font-size:18px;margin:4px 0 0">${heart ? "Wiggle, wiggle… then pull through!" : "Pouring…"}</p>`);
+  const sw = card.querySelector("#swirl"), t0 = performance.now(), T_ALL = 4200;
+  let lastX = 200;
+  const anim = (now) => {
+    const f = clamp((now - t0) / T_ALL, 0, 1), base = card.querySelector("#base"); if (!base) return;
+    let sx = 200, sy = 180;
+    if (f < .3) {                                   // 1. pour high: the milk dives under the crema and lightens it
+      base.setAttribute("r", 100 * f / .3);
+    } else if (f < .72 || !heart) {                 // 2. drop the jug low and wiggle it back and forth
+      const g = (f - .3) / .42;
+      sx = 200 + Math.sin(g * 26) * (heart ? 38 * (1 - g * .4) : 18); sy = 205 - g * 70;
+      const r = 5 + 10 * Math.abs(Math.cos(g * 26));
+      el("ellipse", { cx: sx, cy: sy, rx: r * 1.4, ry: r * .7, fill: mc, opacity: heart ? .85 : .6 }, sw);
+      el("path", { d: `M${lastX} ${sy + 6} Q${(lastX + sx) / 2} ${sy - 10} ${sx} ${sy + 6}`, stroke: mc, "stroke-width": 4, fill: "none", opacity: .7 }, sw);
+      lastX = sx;
+    } else {                                        // 3. the swirls settle into a heart, then pull through the middle
+      const g = (f - .72) / .28;
+      card.querySelector("#hearts").setAttribute("opacity", Math.min(1, g * 1.6));
+      sw.setAttribute("opacity", Math.max(0, 1 - g * 1.8));
+      if (g > .45) { const p = (g - .45) / .55; card.querySelector("#line").setAttribute("d", `M200 96 L200 ${96 + 168 * p}`); sx = 200; sy = 96 + 168 * p; }
+    }
+    card.querySelector("#stream").setAttribute("d", `M200 30 Q${(200 + sx) / 2} ${(30 + sy) / 2 - 10} ${sx} ${sy}`);
+    card.querySelector("#jugT").setAttribute("transform", `translate(${sx - 200} ${f > .3 ? 24 : 0})`);
+    card.querySelector("#stream").setAttribute("opacity", f < .97 ? .95 : 0);
     if (f < 1) requestAnimationFrame(anim);
     else { card.querySelector("#artTxt").textContent = heart ? "💗 A lovely heart!" : !right ? "Hmm, that's not the milk they asked for." : G.milkT > m.hi ? "😬 Too hot: the foam went big and bubbly." : "🫤 Too cool: the milk is thin and won't hold a pattern.";
       setTimeout(() => { closeModal(); G.milkIn = Math.min(1, o.milk_g / 200); G.art = heart && !foamy; refreshCup(); JUG.set(...ST.jugHome); G.jugAt = "home"; jugFill(0, 0, null, false);
-        setState("await_serve"); if (auto.on) auto.next(); }, 900); } };
+        setState("await_serve"); if (auto.on) auto.next(); }, 1000); } };
   requestAnimationFrame(anim);
 }
 

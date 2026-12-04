@@ -246,10 +246,10 @@ The numbered steps below match the numbered sections on the page.
 
 1. **🏪 Pick a starter machine.** Seven ready-made designs: five heat-exchanger machines, a single boiler and a dual boiler.
 2. **☕ Run the café.** Press ▶ to switch the machine on and watch it warm up. When the status bar says *Ready*, make the four orders:
-   - drag a cup from the stack onto the drip tray and pull the lever to brew;
-   - for an **Americano**, drag the cup under the hot-water tap and turn the blue tap;
-   - for a **milk drink**, click the milk jug and drag in the right milk, drag the jug under the steam wand, turn the knob,
-     and click it again to stop when the thermometer is in range; then drag the jug to the cup to pour;
+   - drag a cup from the stack onto the drip tray, then drag the lever down to brew;
+   - for an **Americano**, drag the cup under the hot-water tap and drag the blue tap to open it;
+   - for a **milk drink**, click the milk jug and drag in the right milk, drag the jug under the steam wand, drag the steam knob to open it,
+     and drag it again to stop when the thermometer is in range; then drag the jug to the cup to pour;
    - drag the finished drink to 🛎️ **Pick-up**. The customer rates it out of 5 stars. After four orders you get the café review.
 
    Want to just watch? Press **⏩ Auto-serve**.
@@ -274,7 +274,7 @@ BUTTONS_HELP = """
 | **▶ / ❚❚** | Switches the machine on, then pauses or carries on while it warms up, brews or steams. |
 | **Quick dials** | The settings that move coffee temperature most directly (boiler temperature, tube length and diameter on a heat-exchanger machine). |
 | **📌 Pin as baseline** | Remembers this design, so the goal cards show "Baseline: …" while you try changes. |
-| **Drag and drop** | Cups from the stack, the milk jug to the steam wand and back to the cup, and the finished drink to 🛎️ Pick-up. |
+| **Drag and drop** | Cups from the stack, the lever, the steam knob and the hot-water tap, milk cartons into the jug, the jug to the steam wand and back to the cup, and the finished drink to 🛎️ Pick-up. |
 | **Click a part** | Zooms in on it and lays out every option as a picture. Hover to compare the five stars, drag an option onto the part to fit it, and press ✅ Done when you've finished. ↺ Undo all puts the original parts back. |
 | **Speed** | How fast the warm-up plays. |
 | **Timeline bar** | Shows where the morning is. After the café review, press 📼 Replay to drag along it freely. |
@@ -551,7 +551,7 @@ if st.session_state.design_name == "custom":
 # ---------- 2. run the café ----------
 st.session_state.setdefault("order_seed", random.randint(1, 10 ** 6))
 step(2, "Run the café", "press ▶, then make each order and send it out")
-st.caption("Drag a cup onto the drip tray, pull the lever, pick the milk, steam it, pour, and drag the drink to 🛎️ Pick-up. "
+st.caption("Drag a cup onto the drip tray, drag the lever down, pick the milk, steam it, pour, and drag the drink to 🛎️ Pick-up. "
            "Click any part of the machine to swap it. Prefer to watch? Press ⏩ Auto-serve.")
 if st.session_state.get("last_swap"):
     _sw = st.session_state.pop("last_swap")

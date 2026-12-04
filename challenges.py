@@ -72,19 +72,19 @@ def _readings(cid: str, case: dict, R: hx.Result, Rgood: hx.Result) -> dict:
     bars = [s.bar for s in R.shots]
     rd = {
         "boiler": f"Probe in the boiler water: <b>{Tb:.0f} °C</b>, gauge <b>{max(0, hx.gauge_bar(Tb)):.2f} bar</b> (a healthy machine sits at about 123 °C and 1.2 bar).",
-        "controller": f"The controller's display reads <b>{disp:.0f} °C</b>. Your own probe in the boiler says <b>{Tb:.0f} °C</b>."
-                      + (" ⚠️ They don't agree!" if abs(disp - Tb) > 3 else " They agree."),
+        "controller": f"The controller's display reads <b>{disp:.0f} °C</b>. A thermometer probe in the boiler water reads <b>{Tb:.0f} °C</b>."
+                      ,
         "heater": (f"Clamp meter on the element's cable while heating: <b>{case['p']['P'] * f.get('heater', 1) / V_MAINS:.1f} A</b> "
                    f"({case['p']['P'] * f.get('heater', 1):.0f} W at {V_MAINS:.0f} V). Rated: {case['p']['P'] / V_MAINS:.1f} A."),
         "hx": "The heat-exchanger tube is clean inside and its outlet is hot. Nothing wrong here.",
-        "loop": ("Feel the thermosiphon pipes: the pipe to the group is hot and the return pipe is warm, so water is circulating."
-                 if f.get("loop", 1) > 0.5 else "⚠️ The return pipe from the group is <b>cold</b>, and there's white scale at the restrictor. Almost no water is circulating."),
+        "loop": ("You feel the thermosiphon pipes: the pipe up to the group is hot and the return pipe is warm."
+                 if f.get("loop", 1) > 0.5 else "You feel the thermosiphon pipes: the pipe up to the group is hot, but the return pipe from the group is cold. There's some white crust around the restrictor."),
         "group": f"Thermometer on the group: <b>{Tg:.0f} °C</b> (a healthy group idles at about {Rgood.Tg30:.0f} °C).",
         "pump": (f"Blind-basket test (no coffee, water can't escape): the pump reaches <b>{15 * f.get('pump', 1):.0f} bar</b> before the OPV opens. "
                  "A healthy vibratory pump makes about 15 bar."),
         "opv": ("Blind-basket test: the brew gauge should stop rising when the OPV opens at its setting. "
-                + (f"⚠️ It <b>never opens</b>: the gauge goes all the way to {15 * f.get('pump', 1):.0f} bar." if case["p"]["opv"] > 15
-                   else f"It opens at <b>{min(case['p']['opv'], 15 * f.get('pump', 1)):.1f} bar</b>, as set.")),
+                + (f"The gauge keeps climbing to <b>{15 * f.get('pump', 1):.0f} bar</b>, and no water comes out of the OPV's return pipe." if case["p"]["opv"] > 15
+                   else f"The gauge stops at <b>{min(case['p']['opv'], 15 * f.get('pump', 1)):.1f} bar</b> and water starts flowing back to the tank.")),
         "puck": f"Shot pressures this morning: <b>{', '.join(f'{b:.1f}' for b in bars)} bar</b>. "
                 + ("The grind is quite fine, which makes the puck resist more." if f.get("grind", 1) > 1.1 else "The grind looks normal."),
         "screen": "The shower screen is clean and the water spreads evenly over the puck.",
@@ -165,31 +165,16 @@ name the faulty part, then fix it and see the difference. Finish by building the
              "element": "⚡ Faulty heating element"}[cid]
     st.markdown(f'<div class="step"><span class="n">1</span>{title}</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="hint">☎️ <b>The café owner says:</b> "{case["story"]}"</div>', unsafe_allow_html=True)
-    st.caption("Press ▶ to watch the broken machine's morning. Click parts in the window to inspect them.")
     swapinfo = {k: dict(name=v["name"], icon=v["icon"], desc=v["desc"], params=[], cur={}) for k, v in parts.devices(case["p"]).items()}
-    ctx["render"](R, key=f"chwin_{cid}_{var}", mode="challenge", on_event=ctx["on_event"], swap=swapinfo, hide_charts=True)
-
-    st.markdown('<div class="step"><span class="n">2</span>Inspect the parts</div>', unsafe_allow_html=True)
-    seen = []
-    for dev in ss.inspected:
-        for item in _window_to_part(dev, cid):
-            if item in rd and item not in seen:
-                seen.append(item)
-    st.caption("Click parts in the machine window, or use these buttons:")
-    items_ = _parts_for(cid)
-    bcols = list(st.columns(4)) + list(st.columns(4))
-    for c, item in zip(bcols, items_):
-        c.button(f"🔎 {PART_NAMES[item]}", key=f"insp_{cid}_{item}", width="stretch",
-                 on_click=lambda item=item: ss.inspected.append(item) if item not in ss.inspected else None)
-    if not seen:
-        st.info("No readings yet. Inspect a few parts to gather clues.")
-    for item in seen:
-        st.markdown(f"<div class='change'>🔎 <b>{PART_NAMES[item]}.</b> {rd[item]}</div>", unsafe_allow_html=True)
+    win = {dev: [dict(title=PART_NAMES[i], text=rd[i]) for i in _window_to_part(dev, cid) if i in rd] for dev in swapinfo}
+    st.caption("Press ▶ to watch the broken machine's morning. Click any part in the window to inspect it: the readings pop up right there.")
+    ctx["render"](R, key=f"chwin_{cid}_{var}", mode="challenge", on_event=None, swap=swapinfo, hide_charts=True, readings=win)
 
     if cid == "element":
+        st.markdown('<div class="step"><span class="n">2</span>Test it with a multimeter</div>', unsafe_allow_html=True)
         _multimeter(case)
 
-    st.markdown('<div class="step"><span class="n">3</span>Your diagnosis</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="step"><span class="n">{3 if cid == "element" else 2}</span>Your diagnosis</div>', unsafe_allow_html=True)
     opts = _parts_for(cid)
     pick = st.radio("Which part is faulty?", opts, format_func=PART_NAMES.get, horizontal=True, key=f"dx_{cid}_{var}", index=None)
     if st.button("✅ Check my answer", type="primary", disabled=pick is None, key=f"chk_{cid}_{var}"):

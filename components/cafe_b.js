@@ -16,8 +16,8 @@ el("ellipse", { cx: 330, cy: 98, rx: 120, ry: 9, fill: "#fff", opacity: .45 }, C
 const panelRect = el("rect", { x: 196, y: 100, width: 734, height: 500, rx: 30, fill: "#fff8f0", "fill-opacity": .86, stroke: OUT, "stroke-width": 5 }, CU);
 el("rect", { x: 208, y: 112, width: 710, height: 476, rx: 24, fill: "none", stroke: "#ffc2d3", "stroke-width": 3, "stroke-dasharray": "2 10", "stroke-linecap": "round" }, CU);
 { const nm = { hx: "HX machine", single: "Single boiler", dual: "Dual boiler" }[ARCH];
-  el("rect", { x: 980, y: 104, width: 120, height: 30, rx: 15, fill: "#fff", stroke: OUT, "stroke-width": 3 }, CU);
-  el("text", { x: 1040, y: 125, "text-anchor": "middle", class: "lab", style: "font-size:14px;font-weight:700" }, CU).textContent = "☕ " + nm; }
+  el("rect", { x: 980, y: 89, width: 120, height: 25, rx: 12, fill: "#fff", stroke: OUT, "stroke-width": 3 }, CU);
+  el("text", { x: 1040, y: 107, "text-anchor": "middle", class: "lab", style: "font-size:13.5px;font-weight:700" }, CU).textContent = "☕ " + nm; }
 
 // translucent pipe with a water core and moving flow marks
 function pipe(par, pts, id, w = 14, real = false) {

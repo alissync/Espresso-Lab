@@ -19,8 +19,8 @@ const rBody = el("rect", { x: 180, y: 84, width: 1160, height: 530, rx: 20, fill
 el("rect", { x: 180, y: 84, width: 1160, height: 530, rx: 20, fill: "url(#r-brush)" }, RL);
 [[230, 612], [1200, 612]].forEach(([x, y]) => el("rect", { x, y, width: 80, height: 12, rx: 4, fill: "#111" }, RL));
 const rPanel = el("rect", { x: 196, y: 100, width: 734, height: 500, rx: 12, fill: "#121518", "fill-opacity": .92, stroke: "#cfd4d8", "stroke-width": 6 }, RL);
-el("rect", { x: 980, y: 106, width: 120, height: 26, rx: 4, fill: "#1b1d1f", stroke: "url(#r-chromeV)", "stroke-width": 2 }, RL);
-el("text", { x: 1040, y: 124, "text-anchor": "middle", style: "font:700 12px system-ui;fill:#e9eef1;letter-spacing:1px" }, RL).textContent = { hx: "HX · E61", single: "SINGLE BOILER", dual: "DUAL BOILER" }[ARCH];
+el("rect", { x: 980, y: 89, width: 120, height: 24, rx: 4, fill: "#1b1d1f", stroke: "url(#r-chromeV)", "stroke-width": 2 }, RL);
+el("text", { x: 1040, y: 106, "text-anchor": "middle", style: "font:700 12px system-ui;fill:#e9eef1;letter-spacing:1px" }, RL).textContent = { hx: "HX · E61", single: "SINGLE BOILER", dual: "DUAL BOILER" }[ARCH];
 // tank, pump and pipes
 const RB = el("g", {}, RL);
 tankPump(RB, true);

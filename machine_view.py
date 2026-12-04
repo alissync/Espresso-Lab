@@ -193,9 +193,9 @@ def _get_bridge():
 
 
 def build_html(R: hx.Result, mode: str = "free", start_t: float | None = None, swap: dict | None = None,
-               match: dict | None = None, hide_charts: bool = False, autostart: bool = False) -> str:
+               match: dict | None = None, hide_charts: bool = False, autostart: bool = False, readings: dict | None = None) -> str:
     data = payload(R)
-    data.update(mode=mode, swap=swap or {}, match=match, hideCharts=hide_charts, autostart=autostart,
+    data.update(mode=mode, swap=swap or {}, match=match, hideCharts=hide_charts, autostart=autostart, readings=readings or {},
                 start=float(R.at[0] + 12 if start_t is None else start_t))
     head = (_DIR / "cafe_head.html").read_text(encoding="utf-8")
     js = "".join((_DIR / f"cafe_{c}.js").read_text(encoding="utf-8") for c in "abcdefg")
