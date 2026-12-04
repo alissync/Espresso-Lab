@@ -17,7 +17,6 @@ import streamlit as st
 import hx_model as hx
 
 _DIR = Path(__file__).parent / "components"
-_TEMPLATE_FILE = "machine_cute.html"
 
 # Boiler sits at x 110..710, y 150..400 in the 1200 x 640 drawing.
 _BX, _BY, _SX, _SY = 110.0, 150.0, 600.0 / 320.0, 250.0 / 200.0
@@ -98,6 +97,19 @@ def _tin(p: dict) -> float:
     return hx.TC
 
 
+def _shot_stats(R: hx.Result) -> list:
+    return [dict(mean=round(s.mean, 2), swing=round(s.swing, 2), start=round(s.start, 2), bar=round(s.bar, 2)) for s in R.shots]
+
+
+def _events(R: hx.Result) -> list:
+    out = []
+    for e in R.events:
+        o = dict(e["order"])
+        out.append(dict(order=o, hw=list(e["hw"]) if e["hw"] else None, steam=[float(x) for x in e["steam"]] if e["steam"] else None,
+                        wait=float(e["wait"] or 0), milkT=None if e["milkT"] is None else round(float(e["milkT"]), 1)))
+    return out
+
+
 def payload(R: hx.Result) -> dict:
     p, rec = R.p, R.rec
     pts = tube_points(R)
@@ -109,10 +121,11 @@ def payload(R: hx.Result) -> dict:
             k = min(hx.NSEG - 1, int((x - 166) / (655 - 166) * hx.NSEG))
             fins.append([round(float(x), 1), round(float(y), 1), k])
     brew = np.where(np.isnan(rec["brew"]), -1, rec["brew"])
+    G = hx.goals(R)
     return dict(
-        t=_r(rec["t"], 1), Tb=_r(rec["Tb"]), Tg=_r(rec["Tg"]), hx=_r(rec["hx"]),
-        brew=_r(brew), Qh=_r(rec["Qh"], 0), Qt=_r(rec["Qt"], 0), E=_r(rec["E"] / 3.6e6, 4),
-        Ploss=_r(rec["Ploss"], 0), Pcof=_r(rec["Pcof"], 0), Pst=_r(rec["Pst"], 0), Qhx=_r(rec["Qhx"], 0),
+        t=_r(rec["t"], 1), Tb=_r(rec["Tb"]), Tg=_r(rec["Tg"]), hx=_r(rec["hx"]), Tbb=_r(rec["Tbb"]),
+        brew=_r(brew), Qh=_r(rec["Qh"], 0), Qhb=_r(rec["Qhb"], 0), Qt=_r(rec["Qt"], 0), E=_r(rec["E"] / 3.6e6, 4),
+        Ploss=_r(rec["Ploss"], 0), Pcof=_r(rec["Pcof"], 0), Pst=_r(rec["Pst"], 0), Qhx=_r(rec["Qhx"], 0), Pb=_r(rec["Pb"], 2), Phw=_r(rec["Phw"], 0),
         Ein=_r(rec["E"] / 1e3, 1), Eloss=_r(rec["Eloss"] / 1e3, 1), Ecof=_r(rec["Ecof"] / 1e3, 1), Est=_r(rec["Est"] / 1e3, 1),
         standby=_standby(R), flush=[[float(a) + hx.SHOT + 2, float(a) + hx.SHOT + 6] for a in R.at] if p.get("clean") else [],
         tin=_tin(p),
@@ -122,14 +135,71 @@ def payload(R: hx.Result) -> dict:
         p=dict(geo=p["geo"], mat=p["mat"], bm=p["bm"], ins=p["ins"], it=p["it"], ctrl=p["ctrl"],
                gic=p["gic"], trim=bool(p["trim"]), rec=p["rec"], steam=bool(p["steam"]),
                d=p["d"], P=p["P"], pt=p["pt"], ts=p["ts"], tt=p["tt"], eco=bool(p.get("eco")),
-               eco_drop=p.get("eco_drop", 20), screen=bool(p.get("screen")), clean=bool(p.get("clean")), bv=p["bv"], gm=p["gm"]),
-        ctrlName=hx.CTRL[p["ctrl"]]["name"],
+               eco_drop=p.get("eco_drop", 20), screen=bool(p.get("screen")), clean=bool(p.get("clean")), bv=p["bv"], gm=p["gm"],
+               arch=p.get("arch", "hx"), tb=p.get("tb", 95.0), bb_v=p.get("bb_v", 0.75), bb_P=p.get("bb_P", 1000),
+               pump=p.get("pump", "vibe"), opv=p.get("opv", 12.0)),
+        fault=p.get("fault") or {},
+        events=_events(R), orders=R.orders or [], shotStats=_shot_stats(R),
+        goals=[dict(ok=bool(g["ok"]), value=g["value"]) for g in G],
+        drinks=hx.DRINKS, milks=hx.MILKS,
     )
 
 
-def render(R: hx.Result, start_t: float | None = None, height="content"):
+# Two-way bridge: the game runs in an iframe inside a Streamlit component, so clicks in the
+# game (swap a part, new orders, inspect a part) can come back to Python.
+_BRIDGE_JS = """
+export default function(c) {
+  const { parentElement, data, setTriggerValue } = c;
+  let fr = parentElement.querySelector('iframe');
+  if (!fr || fr.dataset.h !== data.h) {
+    if (fr) fr.remove();
+    fr = document.createElement('iframe'); fr.dataset.h = data.h;
+    fr.style.cssText = 'width:100%;border:0;display:block;height:' + (data.h0 || 900) + 'px';
+    fr.setAttribute('title', data.title || 'Espresso machine');
+    fr.srcdoc = data.html;
+    parentElement.appendChild(fr);
+  }
+  const on = (e) => { if (e.source !== fr.contentWindow) return; const m = e.data || {};
+    if (m.kind === 'h' && m.h > 50) fr.style.height = (m.h + 8) + 'px';
+    else if (m.kind === 'ev') setTriggerValue('event', m.ev); };
+  window.addEventListener('message', on);
+  return () => window.removeEventListener('message', on);
+}
+"""
+_bridge = None
+
+
+def _get_bridge():
+    global _bridge
+    if _bridge is None:
+        _bridge = st.components.v2.component("espresso_lab_game", js=_BRIDGE_JS)
+    return _bridge
+
+
+def build_html(R: hx.Result, mode: str = "free", start_t: float | None = None, swap: dict | None = None,
+               match: dict | None = None, hide_charts: bool = False, autostart: bool = False) -> str:
     data = payload(R)
-    data["start"] = float(R.at[0] + 12 if start_t is None else start_t)
-    template = (_DIR / _TEMPLATE_FILE).read_text(encoding="utf-8")
-    html = template.replace("/*__DATA__*/null", json.dumps(data, separators=(",", ":")))
-    st.iframe(html, height=height)
+    data.update(mode=mode, swap=swap or {}, match=match, hideCharts=hide_charts, autostart=autostart,
+                start=float(R.at[0] + 12 if start_t is None else start_t))
+    head = (_DIR / "cafe_head.html").read_text(encoding="utf-8")
+    js = "".join((_DIR / f"cafe_{c}.js").read_text(encoding="utf-8") for c in "abcdefg")
+    js = js.replace("/*__DATA__*/null", json.dumps(data, separators=(",", ":"), default=float))
+    return head + "<script>\n" + js + "\n</script>\n</body>\n</html>"
+
+
+def render(R: hx.Result, key: str, mode: str = "free", on_event=None, height0: int = 1100, **kw):
+    """Draw the game window. on_event(ev) is called with whatever the game sends back."""
+    import hashlib
+    html = build_html(R, mode=mode, **kw)
+    h = hashlib.md5(html.encode()).hexdigest()
+    cb_key = f"{key}__ev"
+
+    def _cb():
+        v = st.session_state.get(key)
+        ev = getattr(v, "event", None) if v is not None else None
+        if ev is None and isinstance(v, dict):
+            ev = v.get("event")
+        if ev and on_event:
+            on_event(ev)
+
+    return _get_bridge()(data={"html": html, "h": h, "h0": height0}, key=key, on_event_change=_cb)

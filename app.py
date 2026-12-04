@@ -5,6 +5,7 @@ Run locally:   streamlit run app.py
 from __future__ import annotations
 
 import math
+import random
 import time
 
 import numpy as np
@@ -18,6 +19,9 @@ import design_guide as guide
 import eco_page
 import machine_view
 import menu_scene
+import parts
+import challenges
+import boiler_lab
 
 st.set_page_config(page_title="Espresso Lab", page_icon="☕", layout="wide")
 
@@ -71,6 +75,8 @@ div[data-testid="stDataFrame"] {{border:3px solid {LINE}; border-radius:14px; bo
 .st-key-btn_play button {{background:{PINK} !important; color:#fff !important}}
 .st-key-btn_guide button {{background:{SUN} !important}}
 .st-key-btn_help button {{background:#bfe9ff !important}}
+.st-key-btn_chal button {{background:#c9f2e4 !important}}
+.st-key-btn_lab button {{background:#e3d9ff !important}}
 .hint {{background:#fffbe8; border:3px solid {LINE}; border-radius:18px; box-shadow:0 4px 0 {LINE}; padding:10px 16px; margin:10px 0 4px}}
 .win {{background:#c9f2e4; border:3px solid {LINE}; border-radius:18px; box-shadow:0 4px 0 {LINE}; padding:12px 18px; font-size:1.15rem; font-weight:600; margin:10px 0}}
 .step {{font-weight:700; font-size:1.25rem; margin:1.3rem 0 .4rem; display:flex; align-items:center; gap:10px}}
@@ -124,20 +130,26 @@ def dd(i, label, items, data, show=None, help=None): return dict(kind="dd", id=i
 def sl(i, label, lo, hi, step, unit, fmt, show=None, help=None): return dict(kind="sl", id=i, label=label, lo=lo, hi=hi, step=step, unit=unit, fmt=fmt, show=show, help=help)
 def chk(i, label, show=None, help=None): return dict(kind="chk", id=i, label=label, show=show, help=help)
 
+IS_HX = lambda p: p.get("arch", "hx") == "hx"
 SPEC = [
+    sec("Machine type"),
+    dd("arch", "Machine type", ["Heat exchanger (one boiler)", "Single boiler", "Dual boiler"], ["hx", "single", "dual"]),
+    sl("tb", "Brew temperature", 88, 106, 1, DEG, "%.0f", lambda p: not IS_HX(p)),
+    sl("bb_v", "Brew boiler size", 0.2, 1.5, 0.05, "L", "%.2f", lambda p: p.get("arch") == "dual"),
+    sl("bb_P", "Brew boiler heater", 400, 1600, 50, "W", "%.0f", lambda p: p.get("arch") == "dual"),
     sec("Heat-exchanger tube"),
-    dd("geo", "Geometry", ["Straight tube", "Helical coil", "Long low serpentine", "Finned straight tube"], ["straight", "helix", "serp", "fin"]),
-    sl("L", "Tube length", 0.1, 3.0, 0.05, "m", "%.2f", help="Shortened automatically if it does not fit in the boiler."),
-    sl("d", "Inner diameter", 4, 25, 1, "mm", "%.0f"),
-    sl("coil", "Coil diameter", 30, 100, 5, "mm", "%.0f", lambda p: p["geo"] == "helix"),
-    dd("mat", "Tube material", ["Copper", "Brass", "Stainless 316", "Aluminium, coated"], ["cu", "br", "ss", "al"]),
+    dd("geo", "Geometry", ["Straight tube", "Helical coil", "Long low serpentine", "Finned straight tube"], ["straight", "helix", "serp", "fin"], IS_HX),
+    sl("L", "Tube length", 0.1, 3.0, 0.05, "m", "%.2f", IS_HX, help="Shortened automatically if it does not fit in the boiler."),
+    sl("d", "Inner diameter", 4, 25, 1, "mm", "%.0f", IS_HX),
+    sl("coil", "Coil diameter", 30, 100, 5, "mm", "%.0f", lambda p: IS_HX(p) and p["geo"] == "helix"),
+    dd("mat", "Tube material", ["Copper", "Brass", "Stainless 316", "Aluminium, coated"], ["cu", "br", "ss", "al"], IS_HX),
     sec("Steam boiler"),
-    sl("bv", "Boiler volume", 0.5, 3.0, 0.1, "L", "%.1f"),
+    sl("bv", "Boiler volume", 0.1, 3.0, 0.05, "L", "%.2f"),
     dd("bm", "Boiler material", ["Copper", "Brass", "Stainless 316"], ["cu", "br", "ss"]),
     dd("ins", "Insulation", ["None", "Ceramic wool", "Aerogel blanket", "Vacuum jacket"], ["none", "wool", "aer", "vac"]),
     sl("it", "Insulation thickness", 3, 25, 1, "mm", "%.0f", lambda p: p["ins"] in ("wool", "aer")),
     sl("P", "Heater power", 800, 2000, 50, "W", "%.0f"),
-    sl("ts", "Boiler setpoint", 110, 130, 1, DEG, "%.0f"),
+    sl("ts", "Boiler setpoint (steam)", 110, 130, 1, DEG, "%.0f"),
     sec("Group and control"),
     dd("ctrl", "Boiler control", ["Bimetal thermostat", "Pressurestat", "PID + SSR"], ["th", "ps", "pid"]),
     sl("gic", "Thermosiphon restrictor", 0, 2, 0.1, "mm", "%.1f", help="0 = no thermosiphon loop."),
@@ -145,6 +157,9 @@ SPEC = [
     chk("trim", "Hybrid brew trim (mixing valve + trim heater)"),
     sl("pt", "Trim heater power", 50, 500, 25, "W", "%.0f", lambda p: p["trim"]),
     sl("tt", "Brew target", 88, 97, 0.5, DEG, "%.1f", lambda p: p["trim"]),
+    sec("Pump and pressure"),
+    dd("pump", "Pump", ["Vibratory pump", "Rotary pump (+$95)"], ["vibe", "rotary"]),
+    sl("opv", "Over-pressure valve (OPV)", 8.0, 15.0, 0.5, "bar", "%.1f"),
     sec("Heat recovery"),
     dd("rec", "Recovery", ["None", "Drain-water preheater", "Inlet coil on boiler skin"], ["none", "drain", "jacket"]),
     sl("eps", "Preheater effectiveness", 0.1, 0.7, 0.05, "", "%.2f", lambda p: p["rec"] == "drain"),
@@ -230,8 +245,10 @@ HOW_TO_PLAY = """
 1. **🏪 Pick a starter machine.** Five ready-made designs to begin from.
 2. **☕ Check your coffee.** See how hot your espresso comes out, and turn the quick dials to see what changes it.
 3. **🛠️ Tweak the design in the sidebar.** Every setting has a short explanation underneath it.
-4. **▶ Watch it run.** Press Play under the machine to watch a morning at the café: warm-up, four shots and milk steaming.
-5. **⭐ Earn all 4 stars.** Heats quick, low heat loss, holds temperature and cheap. Stuck? Follow the 💡 hint or open the Design guide.
+4. **▶ Run the café.** Press Play to switch the machine on. When it's ready, make the four orders: drag a cup onto the tray, pull the
+   lever, pick the right milk, steam it to the right temperature, pour, and send it to the customer for feedback.
+5. **🔧 Swap parts in the machine window.** Click any part to see the options; hover over one to see how it changes each star.
+6. **⭐ Earn all 5 stars.** Heats quick, low heat loss, holds temperature, right pressure and cheap. Stuck? Follow the 💡 hint or open the Design guide.
 """
 
 BUTTONS_HELP = """
@@ -245,10 +262,16 @@ BUTTONS_HELP = """
 | **Timeline bar** | Click or drag to jump to any moment. |
 | **Warm-up, Ready, Shot 1–4, Steam, End** | Jump straight to that moment. |
 | **Speed** and **Slow-mo shots** | How fast the morning plays; slow-mo slows down during shots so you can watch them pour. |
+| **Drag and drop** | Cups from the stack, the milk jug to the steam wand and back to the cup, and the finished drink to 🛎️ Pick-up. |
+| **Click a part** | Opens the part's options. Hover to compare the five stars, then take the old part out and fit the new one. |
+| **⏩ Auto-serve** | The barista makes every order for you, so you can just watch the machine. |
+| **🏷️ Labels** | Shows or hides the part labels. |
 | **↔ Cute / Real slider** | Drag the round handle across the machine: the cute version on the left, the real parts and materials on the right. |
 | **Thermal / Natural / Glass** | Colours on the cute side: by temperature, natural colours, or a see-through view of every part. |
 | **📖 Design guide** | What every setting does and which changes would help your machine right now. |
 | **🌿 Eco study** | How the Smart Eco machine was designed, with the energy results. |
+| **🧩 Challenges** | Fix broken machines: find the faulty part, the pressure problem and the dead heating element, then build an eco machine. |
+| **⚖️ Boiler lab** | Single boiler vs heat exchanger vs dual boiler, side by side, with a study. |
 """
 
 STARTERS = {
@@ -257,6 +280,8 @@ STARTERS = {
     "hybrid": ("⚡", "Hybrid", "Small insulated boiler plus a trim stage at the group that steers every shot. The expert design."),
     "budget": ("🪙", "Budget", "Stainless parts, thin wool and a simple thermostat. Cheap to build, hard to tame."),
     "eco": ("🌿", "Smart Eco", "Our design study's winner: a tiny insulated boiler with electronic brew control, standby and self-cleaning."),
+    "single": ("🫖", "Single boiler", "One small brass boiler for brewing and steaming. Cheap and quick to warm, but milk drinks mean waiting."),
+    "dual": ("👯", "Dual boiler", "A PID brew boiler plus a steam boiler and a rotary pump. Rock-steady shots, at a price."),
 }
 
 def start_game():
@@ -276,16 +301,21 @@ if st.session_state.screen == "menu":
     st.iframe(menu_scene.scene_html("open" if st.session_state.get("opened") else "closed"), height="content")
     st.write("")
     with st.container(key="menu_btns"):
-        c = st.columns([0.3, 1.4, 1.2, 1.2, 1.2, 0.3])
+        c = st.columns([0.3, 1.4, 1.3, 1.3, 0.3])
         with c[1]:
             st.button("▶  Play", key="btn_play", width="stretch", on_click=start_game)
         with c[2]:
+            st.button("🧩  Challenges", key="btn_chal", width="stretch", on_click=goto, args=("challenge",))
+        with c[3]:
+            st.button("⚖️  Boiler lab", key="btn_lab", width="stretch", on_click=goto, args=("boilers",))
+        c = st.columns([0.3, 1.4, 1.3, 1.3, 0.3])
+        with c[1]:
             st.button("📖  Design guide", key="btn_guide", width="stretch", on_click=goto, args=("guide",))
+        with c[2]:
+            st.button("🌿  Eco study", key="btn_eco", width="stretch", on_click=goto, args=("study",))
         with c[3]:
             st.button("❓  How to play", key="btn_help", width="stretch",
                       on_click=lambda: st.session_state.update(show_help=not st.session_state.get("show_help", False)))
-        with c[4]:
-            st.button("🌿  Eco study", key="btn_eco", width="stretch", on_click=goto, args=("study",))
     if st.session_state.get("show_help"):
         with st.container(key="howto_box"):
             st.markdown("**How to play**")
@@ -300,7 +330,7 @@ for _s in SPEC:
         SECTIONS.append((_s["label"], []))
     else:
         SECTIONS[-1][1].append(_s)
-SEC_ICONS = {"Heat-exchanger tube": "🌀", "Steam boiler": "🔥", "Group and control": "🎛️", "Heat recovery": "♻️",
+SEC_ICONS = {"Machine type": "☕", "Pump and pressure": "🧭", "Heat-exchanger tube": "🌀", "Steam boiler": "🔥", "Group and control": "🎛️", "Heat recovery": "♻️",
              "Smart & eco features": "🌿", "How it is used": "☕"}
 
 with st.sidebar:
@@ -313,6 +343,8 @@ with st.sidebar:
     st.toggle("Show explanations", key="explain", help="Show a short explanation under every setting.")
     p_now = current_params()
     for i, (label, items) in enumerate(SECTIONS):
+        if label == "Heat-exchanger tube" and not IS_HX(p_now):
+            continue
         with st.expander(f"{SEC_ICONS[label]}  {label}", expanded=i < 2):
             for s in items:
                 off = s["show"] is not None and not s["show"](p_now)
@@ -350,7 +382,7 @@ if st.session_state.screen == "guide":
 goal, and cards that try out changes on the machine you're building right now. You can keep changing your
 design in the sidebar while you read.</p></div>""", unsafe_allow_html=True)
     st.markdown(guide.GUIDE_CSS, unsafe_allow_html=True)
-    st.markdown("#### 🏆 The four goals")
+    st.markdown("#### 🏆 The five goals")
     st.markdown(guide.goal_cards_html(), unsafe_allow_html=True)
 
     st.markdown("#### 🔧 Try a change")
@@ -373,7 +405,7 @@ design in the sidebar while you read.</p></div>""", unsafe_allow_html=True)
         st.markdown(f'<div class="quiet">😴 No noticeable effect right now: {", ".join(quiet)}.</div>', unsafe_allow_html=True)
     st.caption(f"Your machine now: warm-up {wbase['Warm-up (min)']:.1f} min · idle {wbase['Idle (W)']:.0f} W · "
                f"shot 1 starts {wbase['Shot 1 start (°C)']:.1f} °C · swing {wbase['Swing (K)']:.1f} K · "
-               f"shot-to-shot {wbase['Shot-to-shot (K)']:.1f} K · ${wbase['Parts ($)']:.0f} · {wbase['Goals']} of 4 goals")
+               f"shot-to-shot {wbase['Shot-to-shot (K)']:.1f} K · ${wbase['Parts ($)']:.0f} · {wbase['Goals']} of 5 goals")
 
     st.markdown("#### 📚 What every setting does")
     for sec, items in guide.GUIDE:
@@ -390,16 +422,89 @@ if st.session_state.screen == "study":
     eco_page.render(sim, load_preset, goto)
     st.stop()
 
+
+# ---------------------------------------------------------------------------
+# Game helpers shared by the café, the challenges and the boiler lab
+# ---------------------------------------------------------------------------
+@st.cache_data(show_spinner=False, max_entries=64)
+def _sim_orders(items: tuple, seed: int) -> hx.Result:
+    return hx.simulate(dict(dict(items), orders=hx.make_orders(seed)))
+
+
+@st.cache_data(show_spinner="Trying every part…", max_entries=32)
+def _swap(items: tuple) -> dict:
+    return parts.swap_options(dict(items), sim)
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _match(items: tuple) -> dict:
+    return parts.match(dict(items), sim)
+
+
+def _coerce(k, v):
+    x = SPEC_BY_ID[k]
+    if x["kind"] == "sl":
+        return float(min(max(float(v), x["lo"]), x["hi"]))
+    if x["kind"] == "chk":
+        return bool(v)
+    return v
+
+
+def on_game_event(ev):
+    kind = (ev or {}).get("type")
+    if kind == "swap":
+        ch = {k: v for k, v in (ev.get("changes") or {}).items() if k in SPEC_BY_ID}
+        for k, v in ch.items():
+            st.session_state[_key(k)] = _coerce(k, v)
+        if ch:
+            mark_custom()
+            st.session_state.last_swap = ch
+    elif kind == "new_orders":
+        st.session_state.order_seed = st.session_state.get("order_seed", 1) + 1
+    elif kind == "review":
+        st.session_state.last_review = ev
+    elif kind == "inspect":
+        st.session_state.setdefault("inspected", [])
+        if ev.get("dev") not in st.session_state.inspected:
+            st.session_state.inspected.append(ev.get("dev"))
+
+
+SPEC_BY_ID = {x["id"]: x for x in SPEC if x["kind"] != "sec"}
+
+
+def describe(k, v):
+    x = SPEC_BY_ID[k]
+    if x["kind"] == "dd":
+        return dict(zip(x["data"], x["items"]))[v]
+    if x["kind"] == "chk":
+        return "on" if v else "off"
+    return (x["fmt"] % v) + (f" {x['unit']}" if x["unit"] else "")
+
+
+CTX = dict(sim=sim, goto=goto, load_preset=load_preset, current_params=current_params, sim_orders=_sim_orders,
+           swap=_swap, match=_match, on_event=on_game_event, render=machine_view.render, apply_params=apply_params,
+           mark_custom=mark_custom, key=_key)
+
+if st.session_state.screen == "challenge":
+    challenges.render(CTX)
+    st.stop()
+
+if st.session_state.screen == "boilers":
+    boiler_lab.render(CTX)
+    st.stop()
+
 # ----------------------------------------------------------------------------
 # Header
 # ----------------------------------------------------------------------------
-nav = st.columns([1, 1.3, 1.2, 3.2])
+nav = st.columns([1, 1.3, 1.2, 1.3, 1.2, 1])
 nav[0].button("🏠 Menu", width="stretch", on_click=goto, args=("menu",))
 nav[1].button("📖 Design guide", width="stretch", on_click=goto, args=("guide",))
 nav[2].button("🌿 Eco study", width="stretch", on_click=goto, args=("study",))
+nav[3].button("🧩 Challenges", width="stretch", on_click=goto, args=("challenge",))
+nav[4].button("⚖️ Boiler lab", width="stretch", on_click=goto, args=("boilers",))
 st.markdown("""<div class="hero"><h1>☕ Espresso Lab</h1>
 <p>Build a machine that warms up fast, wastes little energy, pulls every shot at the perfect temperature and stays
-on budget. Earn all four stars and the café can open its doors!</p></div>""", unsafe_allow_html=True)
+on budget. Earn all five stars and the café can open its doors!</p></div>""", unsafe_allow_html=True)
 with st.expander("❓ How to play", expanded=not st.session_state.get("seen_help", False)):
     st.markdown(HOW_TO_PLAY)
     st.caption("The simulation acts out one morning: the machine is switched on cold, heats for 30 minutes, "
@@ -416,7 +521,8 @@ def step(n, text, sub=""):
 
 # ---------- 1. starter machines ----------
 step(1, "Pick a starter machine")
-for c, name in zip(st.columns(len(hx.PRESET_NAMES)), hx.PRESET_NAMES):
+_ALL = hx.PRESET_NAMES + hx.EXTRA_PRESETS
+for c, name in zip(list(st.columns(4)) + list(st.columns(4)), _ALL):
     e, nm, d = STARTERS[name]
     on = st.session_state.design_name == name
     c.markdown(f'<div class="starter{" on" if on else ""}"><div class="e">{e}</div><div class="nm">{nm}</div>'
@@ -427,7 +533,22 @@ if st.session_state.design_name == "custom":
     st.caption("✏️ You've changed the design, so it's now your own custom machine. Use **↺ Reset** in the sidebar to undo your changes.")
 
 
-# ---------- 2. your coffee: big result, verdict, quick dials, cause and effect ----------
+# ---------- 2. run the café ----------
+st.session_state.setdefault("order_seed", random.randint(1, 10 ** 6))
+step(2, "Run the café", "press ▶, then make each order and send it out")
+st.caption("Drag a cup onto the drip tray, pull the lever, pick the milk, steam it, pour, and drag the drink to 🛎️ Pick-up. "
+           "Click any part of the machine to swap it. Prefer to watch? Press ⏩ Auto-serve.")
+if st.session_state.get("last_swap"):
+    _sw = st.session_state.pop("last_swap")
+    st.success("🔧 New part fitted: " + ", ".join(f"{SPEC_BY_ID[k]['label']} → {describe(k, v)}" for k, v in _sw.items() if k in SPEC_BY_ID)
+               + ". The machine starts cold again, so press ▶ to run the morning with it.", icon="✅")
+_items = tuple(sorted(p.items()))
+R_game = _sim_orders(_items, st.session_state.order_seed)
+machine_view.render(R_game, key="game", mode="free", on_event=on_game_event, swap=_swap(_items), match=_match(_items))
+gc = st.columns([1, 1, 3])
+gc[0].button("🎲 New orders", width="stretch", on_click=lambda: st.session_state.update(order_seed=st.session_state.order_seed + 1))
+
+# ---------- 3. your coffee: big result, verdict, quick dials, cause and effect ----------
 def verdict(T):
     if T > 95:
         return "🔥 Too hot", "#ffd1dc", "Water this hot pulls bitter, burnt-tasting compounds out of the coffee (over-extraction)."
@@ -456,9 +577,12 @@ def why(R, p):
     return base + "They're nicely balanced."
 
 
-DIALS = [("ts", "🌡️ Boiler temperature", 110, 130, 1, "%.0f °C"),
-         ("L", "📏 Tube length", 0.1, 3.0, 0.05, "%.2f m"),
-         ("d", "⭕ Tube diameter", 4, 25, 1, "%.0f mm")]
+DIALS = ([("ts", "🌡️ Boiler temperature", 110, 130, 1, "%.0f °C"),
+          ("L", "📏 Tube length", 0.1, 3.0, 0.05, "%.2f m"),
+          ("d", "⭕ Tube diameter", 4, 25, 1, "%.0f mm")] if IS_HX(p) else
+         [("tb", "🌡️ Brew temperature", 88, 106, 1, "%.0f °C"),
+          ("gm", "🧲 Group mass", 0.8, 4.5, 0.1, "%.1f kg"),
+          ("gic", "🔁 Thermosiphon", 0, 2, 0.1, "%.1f mm")])
 for _k, *_ in DIALS:
     st.session_state[f"q_{_k}"] = float(st.session_state[_key(_k)])
 
@@ -474,18 +598,6 @@ def response(items, key, values):
     return [sim(dict(base, **{key: v})).shots[0].mean for v in values]
 
 
-SPEC_BY_ID = {x["id"]: x for x in SPEC if x["kind"] != "sec"}
-
-
-def describe(k, v):
-    x = SPEC_BY_ID[k]
-    if x["kind"] == "dd":
-        return dict(zip(x["data"], x["items"]))[v]
-    if x["kind"] == "chk":
-        return "on" if v else "off"
-    return (x["fmt"] % v) + (f" {x['unit']}" if x["unit"] else "")
-
-
 coffee = R.shots[0].mean
 key_now = tuple(sorted(p.items()))
 prev = st.session_state.get("prev_state")
@@ -496,7 +608,7 @@ if prev and prev[0] != key_now:
                                         preset=p["name"] if p["name"] in hx.PRESET_NAMES else None)
 st.session_state.prev_state = (key_now, coffee, R.ready / 60, R.idleW, R.total)
 
-step(2, "Your coffee", "how hot your espresso comes out, and why")
+step(3, "Your coffee", "how hot your espresso comes out, and why")
 vt, vbg, vtxt = verdict(coffee)
 s1_ = R.shots[0]
 if s1_.swing > 3 or R.spread > 1.5:
@@ -540,7 +652,8 @@ with cc[1]:
         st.markdown('<div class="change">🔁 Change a dial or any setting and you\'ll see here exactly what it did to your coffee.</div>',
                     unsafe_allow_html=True)
     resp_vals = {"ts": tuple(range(110, 131, 2)), "L": (0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0),
-                 "d": (4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25)}
+                 "d": (4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25), "tb": tuple(range(88, 107, 2)),
+                 "gm": (0.8, 1.2, 1.6, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5), "gic": (0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0)}
     rc_ = st.columns(3)
     for col, (k, lab, *_r) in zip(rc_, DIALS):
         items = tuple(sorted((kk, vv) for kk, vv in p.items() if kk != k))
@@ -555,30 +668,30 @@ with cc[1]:
                         title=dict(text=lab.split(" ", 1)[1], font=dict(size=13)),
                         yaxis=dict(range=[lo_y, hi_y], title=None, ticksuffix="°"), xaxis=dict(title=None))
         col.plotly_chart(f, width="stretch", config={"displayModeBar": False})
-    flat_note = (f" The tube-length line goes flat because a {'straight' if p['geo'] == 'straight' else 'finned'} tube can't be longer than "
+    flat_note = "" if not IS_HX(p) else (f" The tube-length line goes flat because a {'straight' if p['geo'] == 'straight' else 'finned'} tube can't be longer than "
                  f"the boiler ({R.g['Lmax']:.2f} m here): pick a coil or serpentine to fit more." if p["geo"] in ("straight", "fin") else "")
     st.caption("Each mini-chart shows how shot 1's temperature would change if you moved only that dial. "
                "The pink dot is your machine; the green band is the 92–95 °C sweet spot." + flat_note)
 
 # ---------- 3. goals ----------
-step(3, "Check your goals", "earn all four stars")
+step(4, "Check your goals", "earn all five stars")
 G = hx.goals(R)
-B = hx.goals(base) if base is not None else None
-ICONS = ["⏱️", "🔋", "🎯", "💰"]
-SHORT = ["Heats quick", "Low heat loss", "Holds temp", "Cheap"]
-for i, (c, g) in enumerate(zip(st.columns(4), G)):
+B = hx.goals(base) if base is not None and len(hx.goals(base)) == 5 else None
+ICONS = hx.GOAL_ICONS
+SHORT = hx.GOAL_SHORT
+for i, (c, g) in enumerate(zip(st.columns(5), G)):
     bg = "#c9f2e4" if g["ok"] else "#ffd1dc"
     was = f"<div class='was'>Baseline: <b>{B[i]['value']}</b></div>" if B is not None else ""
     c.markdown(f"""<div class="ticket">
       <div class="t"><span><span class="ic">{ICONS[i]}</span>{SHORT[i]}</span><span class="pill" style="--bg:{bg}">{'Pass ✓' if g['ok'] else 'Miss ✗'}</span></div>
       <div class="v">{g['value']}</div><div class="s">{g['sub']}</div>{was}</div>""", unsafe_allow_html=True)
 n_ok = sum(g["ok"] for g in G)
-msg_r = ["Back to the drawing board!", "A good start!", "Getting there!", "So close!", "Perfect machine!"][n_ok]
+msg_r = ["Back to the drawing board!", "A good start!", "Getting there!", "Nearly there!", "So close!", "Perfect machine!"][n_ok]
 st.write("")
 rc = st.columns([2.4, 1, 1], vertical_alignment="center")
 with rc[0]:
-    st.markdown(f"""<div class="rating">Machine rating <span class="stars"><span class="on">{"★" * n_ok}</span><span class="off">{"★" * (4 - n_ok)}</span></span>
-      <span>{n_ok} of 4 goals · {msg_r}</span></div>""", unsafe_allow_html=True)
+    st.markdown(f"""<div class="rating">Machine rating <span class="stars"><span class="on">{"★" * n_ok}</span><span class="off">{"★" * (5 - n_ok)}</span></span>
+      <span>{n_ok} of 5 goals · {msg_r}</span></div>""", unsafe_allow_html=True)
 rc[1].button("📌 Pin as baseline", width="stretch", help="Remember this design so the goal cards show how your changes compare.",
              on_click=lambda: st.session_state.update(baseline=sim(current_params())))
 rc[2].button("Clear baseline", width="stretch", disabled=base is None, on_click=lambda: st.session_state.update(baseline=None))
@@ -604,9 +717,9 @@ def next_move(wi: pd.DataFrame, wbase: dict, G: list) -> str | None:
                                 wbase["Shot-to-shot (K)"] + safe["Shot-to-shot (K)"])
         unit = "closer to a steady 93.5 °C shot"
     else:
-        col = {0: "Warm-up (min)", 1: "Idle (W)", 3: "Parts ($)"}[miss]
+        col = {0: "Warm-up (min)", 1: "Idle (W)", 3: "Pressure gap (bar)", 4: "Parts ($)"}[miss]
         safe["gain"] = -safe[col]
-        unit = {0: "faster warm-up", 1: "less heat lost", 3: "cheaper"}[miss]
+        unit = {0: "faster warm-up", 1: "less heat lost", 3: "closer to 9 bar", 4: "cheaper"}[miss]
     if safe.empty or safe["gain"].max() <= 0.05:
         return "No single change helps from here. Try combining changes, or open the <b>📖 Design guide</b> for ideas."
     best = safe.sort_values("gain", ascending=False).iloc[0]
@@ -618,7 +731,7 @@ tip = next_move(wi, wbase, G)
 if tip:
     st.markdown(f'<div class="hint">💡 <b>Next best move</b> · {tip}</div>', unsafe_allow_html=True)
 else:
-    st.markdown('<div class="win">🎉 The café can open! Your machine meets all four goals. Try making it even cheaper or more efficient.</div>',
+    st.markdown('<div class="win">🎉 The café can open! Your machine meets all five goals. Try making it even cheaper or more efficient.</div>',
                 unsafe_allow_html=True)
     if st.session_state.get("celebrated") != key_now:
         st.balloons()
@@ -627,11 +740,6 @@ else:
 for msg in hx.notes(R):
     st.warning(msg, icon="⚠️")
 
-# ---------- 4. watch it run ----------
-step(4, "Watch it run", "press ▶ and follow the story")
-st.caption("Press ▶ to play the morning, drag along the timeline, or jump to a moment with the buttons underneath. "
-           "The narrator, the heat-flow panel and the live charts all follow along.")
-machine_view.render(R)
 
 TASTE = {"🔥 Too hot": "bitter, burnt edge", "🧊 Too cool": "sour and thin", "✨ Just right": "sweet and balanced"}
 cards = []
@@ -654,7 +762,7 @@ step(5, "Dig deeper", "compare designs, sweep tube sizes, read the report")
 tab_c, tab_w, tab_r, tab_m = st.tabs(["⚖️ Compare designs", "🧭 Geometry sweep", "📄 Report & parts", "🔬 The science"])
 
 with tab_c:
-    designs = [(hx.PRESET_LABELS[n], sim(hx.presets(n))) for n in hx.PRESET_NAMES]
+    designs = [(hx.PRESET_LABELS[n], sim(hx.presets(n))) for n in hx.PRESET_NAMES + hx.EXTRA_PRESETS]
     designs.append((f"Current ({design_label})", R))
     if base is not None:
         designs.append(("Pinned baseline", base))
@@ -663,7 +771,7 @@ with tab_c:
         s1, gi = Ri.shots[0], hx.goals(Ri)
         rows.append({"Design": label, "Ready (min)": Ri.ready / 60, "Idle (W)": Ri.idleW, "kWh/day": Ri.day,
                      f"Shot 1 start ({DEG})": s1.start, "Swing (K)": s1.swing, "Shot-to-shot (K)": Ri.spread,
-                     "Parts ($)": Ri.total, "Goals met": f"{sum(g['ok'] for g in gi)} / 4"})
+                     "Parts ($)": Ri.total, "Goals met": f"{sum(g['ok'] for g in gi)} / 5"})
     st.dataframe(pd.DataFrame(rows).set_index("Design").style.format(
         {"Ready (min)": "{:.1f}", "Idle (W)": "{:.0f}", "kWh/day": "{:.2f}", f"Shot 1 start ({DEG})": "{:.1f}",
          "Swing (K)": "{:.1f}", "Shot-to-shot (K)": "{:.1f}", "Parts ($)": "${:.0f}"}), width="stretch")
@@ -671,14 +779,14 @@ with tab_c:
     k = a.radio("Shot to compare", [1, 2, 3, 4], horizontal=True)
     f = go.Figure()
     f.add_hrect(y0=92, y1=95, fillcolor=GREEN, opacity=.12, line_width=0)
-    for (label, Ri), colr in zip(designs, [RED, COPPER, BLUE, "#e0a800", GREEN, INK, "#b48ead"]):
+    for (label, Ri), colr in zip(designs, [RED, COPPER, BLUE, "#e0a800", GREEN, "#7ec8ff", "#ff9fb8", INK, "#b48ead"]):
         s = Ri.shots[k - 1]
         f.add_trace(go.Scatter(x=s.pts[:, 0], y=s.pts[:, 1], name=label, line=dict(color=colr, width=2.6)))
     f.update_layout(title=f"Shot {k} brew temperature", height=420, xaxis_title="Time into shot (s)",
                     yaxis_title=f"Brew temperature ({DEG})", margin=dict(t=50, b=10, l=10, r=10))
     st.plotly_chart(f, width="stretch")
     metric = b.selectbox("Bar chart", ["Ready (min)", "Idle (W)", "kWh/day", "Swing (K)", "Parts ($)"])
-    fb = go.Figure(go.Bar(x=[r["Design"] for r in rows], y=[r[metric] for r in rows], marker_color=[PINK, "#7fd8c3", SUN, "#7ec8ff", "#9be7d4", COPPER, "#b48ead"][:len(rows)], marker_line=dict(color=LINE, width=2.5)))
+    fb = go.Figure(go.Bar(x=[r["Design"] for r in rows], y=[r[metric] for r in rows], marker_color=[PINK, "#7fd8c3", SUN, "#7ec8ff", "#9be7d4", "#ffd1dc", "#e3d9ff", COPPER, "#b48ead"][:len(rows)], marker_line=dict(color=LINE, width=2.5)))
     fb.update_layout(title=metric, height=320, margin=dict(t=50, b=10, l=10, r=10))
     st.plotly_chart(fb, width="stretch")
 
@@ -885,10 +993,12 @@ captures 60 % of the skin loss during a shot.
 | Heats quick | brew-ready within 15 min |
 | Low heat loss | idle power ≤ 40 W (averaged 25–30 min) |
 | Holds temperature | shot-1 start within 93.5 ± 2.5 °C, swing ≤ 3 K, shot-to-shot spread ≤ 1.5 K |
+| Right pressure | every shot 8.5–9.5 bar at the puck |
 | Cheap | parts estimate ≤ $200 |
 
 #### Limitations
-Lumped temperatures (no stratification), a fixed 2 g/s shot, steam modelled as a 1.2 kW draw, and rough parts prices.
+Lumped temperatures (no stratification), a fixed 2 g/s shot for the heat calculation, steam power scaled from 1.2 kW at 1.2 bar,
+a simple pump curve (vibratory) or set pressure (rotary) against a puck whose resistance varies from shot to shot, and rough parts prices.
 The results are best used for comparing designs rather than as absolute predictions.
 """)
         st.markdown("""
@@ -906,3 +1016,22 @@ the standby temperature.
 **Energy bookkeeping** – every step the model adds up heater energy in, heat lost to the room, heat carried out in the coffee
 and heat carried out as steam. What's left is stored in the hot water and metal, which checks the first law.
 """, unsafe_allow_html=True)
+
+
+# ---------- 6. real machines ----------
+step(6, "Is a new machine worth building?", "how your design compares with machines you can buy")
+_m = _match(_items)
+st.markdown(f"**Your machine is most like the {_m['name']}** ({_m['kind']}, {_m['price']}). {_m['spec']}")
+_rows = "".join(f"<tr><td>{r['goal']}</td><td>{'✅' if r['yours_ok'] else '❌'} {r['yours']}</td><td>{'✅' if r['theirs_ok'] else '❌'} {r['theirs']}</td>"
+                f"<td>{ {'yours': '🏆 yours', 'theirs': '🏆 theirs', 'same': '='}[r['better']] }</td></tr>" for r in _m["rows"])
+st.markdown(f"""<div class="coffee"><table style="width:100%;border-collapse:collapse;font-size:.98rem">
+<tr style="text-align:left"><th>Goal</th><th>Your design</th><th>{_m['name']} (simulated)</th><th>Better</th></tr>{_rows}</table>
+<div class="cwhy" style="margin-top:10px"><b>Verdict.</b> {_m['need']}</div></div>""", unsafe_allow_html=True)
+st.caption(f"We ran the {_m['name']} through the same model using its published specs (we estimated its {_m['est']}). "
+           "The 💰 row compares our parts estimate for each design, not shop prices. Specs: " + _m["url"])
+with st.expander("📋 All the real machines we compared"):
+    _rt = parts.real_table(sim)
+    st.dataframe(pd.DataFrame([{"Machine": r["name"], "Type": r["kind"], "Shop price": r["price"], "Stars (model)": r["stars"],
+                                "Warm-up": r["vals"][0], "Idle loss": r["vals"][1], "Shot 1": r["vals"][2], "Pressure": r["vals"][3],
+                                "Spec": r["spec"]} for r in _rt]), hide_index=True, width="stretch")
+    st.caption("Specs from retailer and manufacturer pages; any values we had to assume are listed for each machine in parts.py.")

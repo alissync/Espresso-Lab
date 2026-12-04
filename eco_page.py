@@ -50,13 +50,14 @@ def energy_table(spd: int) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def render(sim, load_preset, goto):
+def render(sim, load_preset, goto, embedded=False):
     st.markdown(CSS, unsafe_allow_html=True)
-    nav = st.columns([1.3, 1, 1.4, 2.6])
-    nav[0].button("← Back to game", type="primary", width="stretch", on_click=goto, args=("game",), key="eco_back")
-    nav[1].button("🏠 Menu", width="stretch", on_click=goto, args=("menu",), key="eco_menu")
-    nav[2].button("🌿 Build Smart Eco", width="stretch", key="eco_try",
-                  on_click=lambda: (load_preset("eco"), goto("game")), help="Load the Smart Eco design in the game.")
+    if not embedded:
+        nav = st.columns([1.3, 1, 1.4, 2.6])
+        nav[0].button("← Back to game", type="primary", width="stretch", on_click=goto, args=("game",), key="eco_back")
+        nav[1].button("🏠 Menu", width="stretch", on_click=goto, args=("menu",), key="eco_menu")
+        nav[2].button("🌿 Build Smart Eco", width="stretch", key="eco_try",
+                      on_click=lambda: (load_preset("eco"), goto("game")), help="Load the Smart Eco design in the game.")
 
     df, best = load_study()
     eco, classic = sim(hx.presets("eco")), sim(hx.presets("classic"))

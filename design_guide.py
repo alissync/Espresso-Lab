@@ -38,6 +38,12 @@ TIPS = {
     "wake": "How many minutes before the first shot the machine starts reheating. Too short and the group isn't fully hot; too long wastes energy.",
     "clean": "Rinses hot water through the group for 4 s after every shot. Uses a little energy and cools the group slightly. Adds $25.",
     "screen": "Shows temperature, pressure and energy use on the machine. Helpful for the barista, but doesn't change the physics. Adds $18.",
+    "arch": "How the brew water gets hot. Heat exchanger: one steam boiler heats a tube of fresh water. Single boiler: one small boiler does both, so you wait to switch between brewing and steaming. Dual boiler: a separate PID brew boiler, steady but pricier.",
+    "tb": "Single and dual boilers: the temperature the brew water is held at. The group loses a few degrees, so set it a little above your target cup temperature.",
+    "bb_v": "Dual boiler: a bigger brew boiler is steadier from shot to shot but slower to warm up and loses more heat.",
+    "bb_P": "Dual boiler: the brew boiler's heater. More power warms it faster.",
+    "pump": "Vibratory pumps are cheap; their pressure rises and falls with how tightly the coffee is packed. A rotary pump holds a set pressure whatever the puck does (+$95).",
+    "opv": "The over-pressure valve caps the pump pressure. Espresso wants about 9 bar; many cheap machines ship set to 12–15 bar.",
 }
 
 RECIPES = """
@@ -46,10 +52,35 @@ RECIPES = """
 | ⏱️ **Heats quick** (ready ≤ 15 min) | The brass group is the slow part. The boiler is ready in about 8 min; the group needs 25+ min to settle through the thermosiphon. | Lighter group, or turn on **Hybrid brew trim** (the group then only needs to reach the brew target). Heater power hardly helps. |
 | 🔋 **Low heat loss** (idle ≤ 40 W) | Heat leaking from the boiler skin, then the group. | **Insulation** first (wool or aerogel), then a smaller boiler or a lower setpoint. |
 | 🎯 **Holds temperature** (shot 1 starts 91–96 °C, swing ≤ 3 K, shot-to-shot ≤ 1.5 K) | How hot the group and stored HX water are, and how much buffer they have. | **Hybrid brew trim** is the strongest fix. Without it, tune **thermosiphon restrictor**, **tube diameter** and **setpoint** together. |
+| 🧭 **Right pressure** (every shot 8.5–9.5 bar) | The pump type and the over-pressure valve (OPV). A vibratory pump pushes harder when the puck is tight. | Set the **OPV to 9–9.5 bar**, or fit a **rotary pump** that holds its pressure. |
 | 💰 **Cheap** (parts ≤ $200) | Vacuum jacket (+$120), trim stage (+$45), PID (+$35), heat recovery. | Wool instead of aerogel/vacuum, pressurestat instead of PID, skip recovery if you don't need it. |
 """
 
 GUIDE = [
+    ("Machine type", [
+        ("Machine type",
+         "**Heat exchanger (HX):** one steam boiler above 100 °C; fresh brew water runs through a tube inside it. **Single boiler:** one small "
+         "boiler at brew temperature, switched up to steam temperature for milk. **Dual boiler:** a steam boiler plus a separate small brew "
+         "boiler with its own PID controller.",
+         "HX machines brew and steam at the same time but shots drift unless tuned. Single boilers are cheap and quick to warm, but every milk "
+         "drink means waiting for steam and then flushing to cool down, so shot-to-shot temperature suffers. Dual boilers hold the brew "
+         "temperature steady whatever you steam, but cost more and lose more heat because there are two hot boilers."),
+        ("Brew temperature (single and dual)",
+         "The setpoint of the boiler that feeds the group in a single- or dual-boiler machine.",
+         "The water cools a little in the group, so set it 2–7 °C above the cup temperature you want."),
+        ("Brew boiler size and power (dual)",
+         "The second, smaller boiler in a dual-boiler machine.",
+         "Bigger is steadier but slower and lossier; more power warms it faster."),
+    ]),
+    ("Pump and pressure", [
+        ("Pump",
+         "Pushes water through the coffee. A **vibratory pump** is a coil and piston: small and cheap, but its pressure depends on how "
+         "much the puck resists. A **rotary pump** is a motor-driven vane pump that holds a set pressure.",
+         "With a vibratory pump the pressure drifts from shot to shot as the puck changes. A rotary pump keeps every shot at 9 bar, for about $95 more."),
+        ("Over-pressure valve (OPV)",
+         "A spring valve that opens and sends water back to the tank when the pressure gets too high.",
+         "Setting it to 9–9.5 bar stops tight pucks from being blasted at 10+ bar, which over-extracts the coffee."),
+    ]),
     ("Heat-exchanger tube", [
         ("Geometry",
          "The HX tube carries fresh brew water through the steam boiler. A **straight** tube is simplest. A **helical coil** "
@@ -191,6 +222,16 @@ def variants(p: dict) -> list[tuple[str, str, dict]]:
     """(section, label, changes) for one-step changes to the current design."""
     V = []
     add = lambda sec, items: V.extend((sec, lab, ch) for lab, ch in items)
+    arch = p.get("arch", "hx")
+    add("Machine type", [({"hx": "Heat-exchanger machine", "single": "Single-boiler machine", "dual": "Dual-boiler machine"}[a], {"arch": a})
+                         for a in ("hx", "single", "dual") if a != arch])
+    add("Pump", [("Rotary pump" if p.get("pump", "vibe") == "vibe" else "Vibratory pump", {"pump": "rotary" if p.get("pump", "vibe") == "vibe" else "vibe"})])
+    add("Pump", [(f"OPV {p.get('opv', 12):.1f} → {v:.1f} bar", {"opv": v}) for v in (9.0, 9.5, 12.0) if abs(v - p.get("opv", 12)) > 1e-6])
+    if arch != "hx":
+        add("Brew boiler", _num(p, "tb", 2, 88, 106, "Brew temperature", "°C", "{:.0f}"))
+    if arch == "dual":
+        add("Brew boiler", _num(p, "bb_v", 0.25, 0.2, 1.5, "Brew boiler", "L", "{:.2f}"))
+        add("Brew boiler", _num(p, "bb_P", 200, 400, 1600, "Brew heater", "W", "{:.0f}"))
     add("HX tube", [(LABELS["geo"][g], {"geo": g}) for g in LABELS["geo"] if g != p["geo"]])
     add("HX tube", _num(p, "L", max(0.1, p["L"]), 0.1, 3.0, "Tube length", "m", "{:.2f}"))
     add("HX tube", _num(p, "d", 4, 4, 25, "Inner diameter", "mm", "{:.0f}"))
@@ -222,6 +263,8 @@ def variants(p: dict) -> list[tuple[str, str, dict]]:
     add("Smart & eco", [("Smart screen " + ("off" if p.get("screen") else "on"), {"screen": not p.get("screen")})])
     add("Use", [("Steaming " + ("off" if p["steam"] else "on"), {"steam": not p["steam"]})])
     add("Use", _num(p, "iv", 1, 1, 5, "Time between shots", "min", "{:.1f}"))
+    if arch != "hx":
+        V = [v for v in V if v[0] != "HX tube"]
     return V
 
 
@@ -229,7 +272,8 @@ def _metrics(R: hx.Result) -> dict:
     s1 = R.shots[0]
     return {"Warm-up (min)": R.ready / 60, "Idle (W)": R.idleW, "kWh/day": R.day,
             "Shot 1 start (°C)": s1.start, "Swing (K)": s1.swing, "Shot-to-shot (K)": R.spread,
-            "Parts ($)": R.total, "Goals": sum(g["ok"] for g in hx.goals(R))}
+            "Parts ($)": R.total, "Pressure gap (bar)": sum(max(0, hx.P_LO - s.bar) + max(0, s.bar - hx.P_HI) for s in R.shots),
+            "Goals": sum(g["ok"] for g in hx.goals(R))}
 
 
 def what_if(p: dict, sim) -> tuple[pd.DataFrame, dict]:
@@ -285,6 +329,9 @@ GOAL_CARDS = [
     ("🔋", "Low heat loss", "Idle power 40 W or less",
      "Heat leaking out of the boiler's skin, then out of the group.",
      "Add insulation first (ceramic wool or aerogel). Then try a smaller boiler or a lower setpoint."),
+    ("🧭", "Right pressure", "Every shot 8.5–9.5 bar at the puck",
+     "The pump and the over-pressure valve. A vibratory pump pushes harder on a tightly packed puck and softer on a loose one.",
+     "Set the OPV to 9–9.5 bar, or upgrade to a rotary pump that holds 9 bar whatever the puck does."),
     ("🎯", "Holds temperature", "Shot 1 starts at 91–96 °C, swings 3 K or less, shots within 1.5 K of each other",
      "How hot the group and the stored HX water are, and how much heat they can buffer.",
      "Hybrid brew trim is the strongest fix. Without it, tune the thermosiphon restrictor, tube diameter and "
@@ -309,6 +356,7 @@ _CHIPS = [  # column, icon, label, decimals, unit, smallest change worth showing
     ("Idle (W)", "🔋", "idle", 0, " W", 2, 10.0),
     ("Swing (K)", "〰️", "swing", 1, " K", .3, 1.0),
     ("Shot-to-shot (K)", "↕️", "shot-to-shot", 1, " K", .3, 1.0),
+    ("Pressure gap (bar)", "🧭", "pressure off-target", 1, " bar", .1, .3),
 ]
 
 

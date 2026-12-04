@@ -21,14 +21,17 @@ The app opens at http://localhost:8501.
 ## Files
 | File | What it does |
 |---|---|
-| `app.py` | The Streamlit interface: main menu, game screen (starter machines, goals, hints, charts, comparison, sweep, report) and design guide screen |
+| `app.py` | The Streamlit interface: main menu, free play (café orders, goals, hints, charts, comparison, sweep, report, real-machine check) and design guide screen |
+| `challenges.py` | 🧩 Challenge mode: find the faulty part, fix pressure problems, diagnose a heating element with a multimeter, build an eco machine |
+| `boiler_lab.py` | ⚖️ Boiler lab: single boiler vs heat exchanger vs dual boiler, with an interactive comparison and a 75-morning study |
+| `parts.py` | The parts you can swap in the machine window, and real machines on sale today to compare a design with |
 | `menu_scene.py` | The main-menu artwork: the outside of the new café |
 | `eco_page.py` | The 🌿 Smart Eco study page |
 | `eco_study.py` | The design study script (run `python eco_study.py` to repeat it); writes `study_results.csv` and `study_best.json` |
 | `design_guide.py` | Explanations of every setting and the live "What would change?" table |
-| `hx_model.py` | The physics model: presets, transient simulation, goal checks, report text, geometry sweep (no Streamlit dependency) |
-| `machine_view.py` | Turns a simulation result into data for the animated cutaway and embeds it |
-| `components/machine_cute.html` | Cute cartoon cutaway (SVG) with in-browser playback (JavaScript) |
+| `hx_model.py` | The physics model: presets, heat-exchanger / single / dual boilers, pump pressure, café orders and milk steaming, goal checks, report text, geometry sweep (no Streamlit dependency) |
+| `machine_view.py` | Turns a simulation result into data for the game window and embeds it with a two-way bridge, so clicks in the game come back to Python |
+| `components/cafe_head.html`, `components/cafe_a.js` … `cafe_g.js` | The game window: cute and realistic machines with the comparison slider, labels, drag-and-drop orders, milk steaming, latte art, part swapping, feedback and live charts |
 | `.streamlit/config.toml` | Pastel café colour theme |
 | `requirements.txt` | Python packages needed: streamlit, numpy, pandas, plotly |
 
