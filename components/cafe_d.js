@@ -78,53 +78,43 @@ const RMATN = (k) => RMAT[k][0][0].toUpperCase() + RMAT[k][0].slice(1);
 const LABELS = [];
 function label(cute, real, anchor, slot) { LABELS.push({ cute, real, anchor, slot }); }
 const tubeMid = tubeL.length ? B(...tubeL[Math.floor(tubeL.length / 2)]) : B(400, 300);
-label("Controller", { th: "Bimetal thermostat", ps: "Pressurestat", pid: "PID controller" }[P.ctrl], [287, 152], [88, 130]);
-if (P.ins !== "none") label("Insulation", { wool: `Ceramic wool ${P.it} mm`, aer: `Aerogel ${P.it} mm`, vac: "Vacuum jacket" }[P.ins], B(110 - insW / 2 - 2, 275), [88, 205]);
-label("Heater", `Heating element\n${Math.round(P.P)} W`, B(160, hyL), [88, 280]);
-label("Cold water in", "Cold-water line", R_COLD[Math.min(3, R_COLD.length - 1)], [88, 355]);
-label("Water tank", "Water reservoir", [TANK.x + 16, TANK.y + 70], [88, 430]);
-label(P.pump === "rotary" ? "Rotary pump" : "Pump", `${P.pump === "rotary" ? "Rotary" : "Vibratory"} pump\nOPV ${(+P.opv).toFixed(1)} bar`, [PUMP.x + 40, PUMP.y + 28], [88, 515]);
-label(SINGLE ? "Boiler" : "Steam boiler", `${RMATN(P.bm)} ${SINGLE ? "" : "steam "}boiler ${(+P.bv).toFixed(1)} L`, B(410, 152), [430, 62]);
-if (HX) label("Heat exchanger", `${RMATN(P.mat)} HX tube Ø${Math.round(P.d)} mm`, tubeMid, [650, 62]);
-if (DUAL) label("Brew boiler", `Brew boiler ${(+P.bb_v).toFixed(2)} L`, [BB.x + 35, BB.y + 4], [800, 62]);
-if (R_RET) label("Thermosiphon", "Thermosiphon pipes", [R_RET[1][0], 130], [975, 62]);
-label("Steam valve", "Steam valve", [WAND_X, WAND_TOP + 10], [1140, 62]);
-label("Boiler gauge", "Boiler gauge", [GA[0] + 44, GA[1]], [1410, 172]);
-label("Brew gauge", "Brew gauge", [GB[0] + 44, GB[1] + 10], [1410, 244]);
-label("Group head", `${SINGLE ? "Brass" : "E61"} group ${(+P.gm).toFixed(1)} kg`, GP(1036, 300), [1410, 330]);
-label("Portafilter", "Portafilter\n+ coffee puck", GP(1150, 412), [1410, 430]);
-label("Drip tray", "Drip tray", [1240, 604], [1410, 532]);
-if (P.screen) label("Smart screen", "Touch display", [SCR.x + SCR.w / 2, SCR.y + SCR.h], [700, 778]);
-label("Hot-water tap", "Hot-water tap", [TAP[0] - 12, TAP[1]], [870, 778]);
-label("Steam wand", "Steam wand", [WAND_X, 470], [1050, 778]);
-label("Milk jug", "Milk pitcher", [ST.jugHome[0] + 30, ST.jugHome[1] - 40], [1210, 778]);
-label("Cup", "Glass cup", [ST.group[0] + 40, ST.group[1] - 30], [1350, 778]);
+// each label sits right on its part (third value = where on the part)
+const RETX = R_RET ? (R_RET[1][0] + R_RET[2][0]) / 2 : 0;
+label("Controller", { th: "Bimetal thermostat", ps: "Pressurestat", pid: "PID controller" }[P.ctrl], null, [287, 111]);
+if (P.ins !== "none") label("Insulation", { wool: `Ceramic wool ${P.it} mm`, aer: `Aerogel ${P.it} mm`, vac: "Vacuum jacket" }[P.ins], null, B(205, 150 - insW / 2 - 4));
+label("Heater", `Heating element ${Math.round(P.P)} W`, null, B(300, hyL));
+label("Cold water in", "Cold-water line", null, HX ? [204, 330] : [R_COLD[1][0], 470]);
+label("Water tank", "Water reservoir", null, [TANK.x + TANK.w / 2, TANK.y + 52]);
+label(P.pump === "rotary" ? "Rotary pump" : "Pump", `${P.pump === "rotary" ? "Rotary" : "Vibratory"} pump · OPV ${(+P.opv).toFixed(1)} bar`, null, [PUMP.x + 41, PUMP.y + 64]);
+label(SINGLE ? "Boiler" : "Steam boiler", `${RMATN(P.bm)} ${SINGLE ? "" : "steam "}boiler ${(+P.bv).toFixed(1)} L`, null, B(230, 205));
+if (HX) label("Heat exchanger", `${RMATN(P.mat)} HX tube Ø${Math.round(P.d)} mm`, null, B(560, D.tube.length ? tubeL[Math.floor(tubeL.length / 2)][1] : 300));
+if (DUAL) label("Brew boiler", `Brew boiler ${(+P.bb_v).toFixed(2)} L`, null, [BB.x + 35, BB.y + 30]);
+if (R_RET) label("Thermosiphon", "Thermosiphon pipe", null, [RETX, 130]);
+label("Steam valve", "Steam valve", null, [WAND_X, WAND_TOP - 12]);
+label("Boiler gauge", "Boiler gauge", null, [GA[0], GA[1] + 58]);
+label("Brew gauge", "Brew gauge", null, [GB[0], GB[1] + 58]);
+label("Group head", `${SINGLE ? "Brass" : "E61"} group ${(+P.gm).toFixed(1)} kg`, null, GP(955, 318));
+label("Portafilter", "Portafilter", null, GP(1080, 417));
+label("Drip tray", "Drip tray", null, [1180, 605]);
+if (P.screen) label("Smart screen", "Touch display", null, [SCR.x + SCR.w / 2, SCR.y - 13]);
+label("Hot-water tap", "Hot-water tap", null, [TAP[0] - 20, 424]);
+label("Steam wand", "Steam wand", null, [WAND_X, 400]);
+label("Milk jug", "Milk pitcher", null, [ST.jugHome[0], ST.jugHome[1] + 16]);
 const LABC = ["#ffd86b", "#bfe9ff", "#ffb3c6", "#b8f0dc", "#e3d9ff", "#ffd0a8"];
 function drawLabels() {
   LC.innerHTML = ""; LR.innerHTML = "";
   LABELS.forEach((L, i) => {
     for (const real of [false, true]) {
-      const par = real ? LR : LC, txt = real ? L.real : L.cute, lines = txt.split("\n");
-      const g = el("g", { "pointer-events": "none" }, par);
-      const fs = real ? 16.5 : 18;
+      const par = real ? LR : LC, txt = (real ? L.real : L.cute).replace(/\n/g, " ");
+      const g = el("g", { "pointer-events": "none" }, par), fs = real ? 13.5 : 14.5;
       const tx = el("text", { "text-anchor": "middle", style: real ? `font:700 ${fs}px system-ui,-apple-system,'Segoe UI',sans-serif;fill:#1a1410` : `font:700 ${fs}px Fredoka,system-ui,sans-serif;fill:${OUT}` }, g);
-      lines.forEach((ln, k) => { const ts = el("tspan", { x: 0, dy: k ? fs * 1.15 : 0 }, tx); ts.textContent = ln; });
-      let w = 0; try { w = Math.max(...[...tx.querySelectorAll("tspan")].map(t => t.getComputedTextLength())); } catch (e) {}
-      if (!w) w = Math.max(...lines.map(s => s.length)) * fs * .55;
-      w += 22; const h = fs * 1.15 * lines.length + 12;
-      let [sx, sy] = L.slot; sx = clamp(sx, w / 2 + 4, VW - w / 2 - 4); if (sy < 70) sy = 22;
-      const [ax, ay] = L.anchor;
-      let ex, ey;
-      if (Math.abs(ax - sx) > w / 2 + 10 && Math.abs(ay - sy) < 140) { ex = ax > sx ? sx + w / 2 : sx - w / 2; ey = clamp(ay, sy - h / 2 + 8, sy + h / 2 - 8); }
-      else { ex = clamp(ax, sx - w / 2 + 12, sx + w / 2 - 12); ey = ay > sy ? sy + h / 2 : sy - h / 2; }
-      const lc = real ? "#1a1410" : OUT;
-      el("line", { x1: ex, y1: ey, x2: ax, y2: ay, stroke: real ? "#fff" : "#fff", "stroke-width": 6, "stroke-linecap": "round", opacity: .75 }, g);
-      el("line", { x1: ex, y1: ey, x2: ax, y2: ay, stroke: real ? "#e0a800" : lc, "stroke-width": 2.6, "stroke-linecap": "round", "stroke-dasharray": real ? "" : "1 0" }, g);
-      el("circle", { cx: ax, cy: ay, r: 6, fill: real ? "#ffd86b" : LABC[i % LABC.length], stroke: lc, "stroke-width": 2.5 }, g);
-      el("rect", { x: sx - w / 2, y: sy - h / 2, width: w, height: h, rx: real ? 8 : h / 2 > 20 ? 16 : h / 2, fill: real ? "#ffd86b" : LABC[i % LABC.length],
-        stroke: lc, "stroke-width": real ? 2.4 : 3.5 }, g);
-      g.appendChild(tx);
-      tx.setAttribute("transform", `translate(${sx} ${sy - h / 2 + fs + 3})`);
+      tx.textContent = txt;
+      let w = 0; try { w = tx.getComputedTextLength(); } catch (e) {}
+      if (!w) w = txt.length * fs * .55;
+      w += 16; const h = fs + 9, [sx, sy] = L.slot;
+      el("rect", { x: sx - w / 2, y: sy - h / 2, width: w, height: h, rx: real ? 5 : h / 2, fill: real ? "#ffd86b" : LABC[i % LABC.length],
+        "fill-opacity": .9, stroke: real ? "#1a1410" : OUT, "stroke-width": real ? 1.6 : 2.5 }, g);
+      g.appendChild(tx); tx.setAttribute("x", sx); tx.setAttribute("y", sy + fs * .36);
     }
   });
 }

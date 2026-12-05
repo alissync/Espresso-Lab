@@ -49,15 +49,15 @@ function updatePrompt() {
     case "intro": ask("Press ▶ to switch the machine on", 560, 300); break;
     case "warm": ask(null); break;
     case "await_cup": ask(`☕ ${G.k === 0 ? "Ready! " : ""}Order ${G.k + 1}: <b>${DR[o.drink].name}</b> for ${o.name}.<br>Drag a cup onto the drip tray under the group.`, ST.group[0] - 60, 440, [ST.stack[0] + 6, ST.stack[1] - 90, 60]); break;
-    case "await_lever": ask("Drag the lever down to brew!", GP(1046, 192)[0], GP(1046, 192)[1] - 24, [...GP(1040, 200), 32]); break;
+    case "await_lever": ask("Click the lever to brew!", GP(1046, 192)[0], GP(1046, 192)[1] - 24, [...GP(1040, 200), 32]); break;
     case "shot": ask(null); break;
     case "await_tap_move": ask("Americano: drag the cup under the hot-water tap", TAP[0], 420, [TAP[0], 560, 46]); break;
-    case "await_tap": ask("Turn the blue tap: drag it to add hot water", TAP[0] - 26, 426, [TAP[0] - 26, 448, 22]); break;
+    case "await_tap": ask("Click the blue tap to add hot water", TAP[0] - 26, 426, [TAP[0] - 26, 448, 22]); break;
     case "await_milk": ask(`Click the milk jug to pick <b>${MK[o.milk].name.toLowerCase()}</b>`, ST.jugHome[0] - 200, ST.jugHome[1] - 20, [ST.jugHome[0], ST.jugHome[1] - 46, 58]); break;
     case "await_jug": ask("Drag the jug up under the steam wand", WAND_X, 440, [ST.wand[0], ST.wand[1] - 46, 56]); break;
-    case "await_steam": ask("Turn the steam knob: drag it sideways to start steaming", WAND_X, WAND_TOP - 6, [WAND_X, WAND_TOP + 22, 28]); break;
+    case "await_steam": ask("Click the steam knob to start steaming", WAND_X, WAND_TOP - 6, [WAND_X, WAND_TOP + 22, 28]); break;
     case "steam_wait": ask("Single boiler: waiting for it to heat up to steam temperature…", WAND_X, WAND_TOP - 6); break;
-    case "steaming": { const m = MK[G.milk]; ask(`Stop between <b>${m.lo}–${m.hi} °C</b>! Drag the knob back to stop.`, WAND_X, WAND_TOP - 6, [WAND_X, WAND_TOP + 22, 28]); break; }
+    case "steaming": { const m = MK[G.milk]; ask(`Stop between <b>${m.lo}–${m.hi} °C</b>! Click the steam knob to stop.`, WAND_X, WAND_TOP - 6, [WAND_X, WAND_TOP + 22, 28]); break; }
     case "await_pour": ask("Drag the jug over to the cup to pour", ST.wand[0] + 20, 470, [cupPos[0], cupPos[1] - 40, 52]); break;
     case "await_serve": ask(`Drag the drink to the 🛎️ Pick-up for ${o.name}`, 1360, 650, [ST.serve[0], ST.serve[1], 48]); break;
     default: ask(null);
@@ -105,20 +105,12 @@ function placeCup() {
   CUP.hide(false); CUP.set(...ST.group); G.cupAt = "group"; G.coffee = G.water = G.milkIn = 0; G.art = false; refreshCup();
   STACK.forEach((c, i) => c.hide(i >= (G.stackLeft ?? 4)));
   const a = D.at[G.k]; T = a - 1.5;
-  setState("await_lever", ["👍", "Cup in place", `Customers are here! It's ${fmt(a)} on the café clock. Drag the lever down to start the pump.`]);
+  setState("await_lever", ["👍", "Cup in place", `Customers are here! It's ${fmt(a)} on the café clock. Click the lever to start the pump.`]);
 }
 function refreshCup() { cupFill(G.coffee, G.water, G.milkIn, G.art, G.coffee > .3); }
 
 // ---------- clicks on the machine ----------
-// the lever, the steam knob and the tap are worked by dragging them (a plain click does nothing)
-function dragAct(elm, minMove) {
-  elm.addEventListener("pointerdown", (e) => {
-    e.preventDefault(); e.stopPropagation(); const s = toSvg(e); let fired = false;
-    const mv = (ev) => { if (fired) return; const q = toSvg(ev); if (Math.hypot(q[0] - s[0], q[1] - s[1]) > minMove) { fired = true; elm.dispatchEvent(new Event("click")); } };
-    const up = () => { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); };
-    document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up); });
-}
-for (const k of ["lever", "knob", "tap"]) { dragAct(ACT[k], 22); ACT[k].addEventListener("click", (e) => { if (e.isTrusted) e.stopImmediatePropagation(); }, true); }
+// the lever, the steam knob and the hot-water tap are clicked
 ACT.lever.addEventListener("click", () => { if (G.state === "await_lever") { G.leverDown = true; T = D.at[G.k]; G.running = true; G.rate = 3;
   setState("shot", null); } });
 ACT.tap.addEventListener("click", () => { if (G.state !== "await_tap") return; const e = EV[G.k]; T = e.hw[0]; G.hwOn = true; G.running = true; G.rate = 3; setState("hw"); });
