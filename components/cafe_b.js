@@ -163,7 +163,7 @@ controller(CU, false);
 function tap(par, real) {
   const g = el("g", {}, par);
   el("rect", { x: TAP[0] - 11, y: 440, width: 22, height: 14, rx: 4, fill: real ? "url(#r-chromeH)" : "#dfe8ee", stroke: real ? "#2b2f32" : OUT, "stroke-width": real ? 1 : 3 }, g);
-  el("circle", { class: "clk", id: (real ? "r" : "") + "tapKnob", cx: TAP[0] - 26, cy: 448, r: 11, fill: real ? "url(#r-bakelite)" : "#7ec8ff", stroke: real ? "#000" : OUT, "stroke-width": real ? 1 : 3.5 }, g);
+  el("circle", { class: "clk", id: (real ? "r" : "") + "tapKnob", cx: TAP[0] - 26, cy: 448, r: 11, fill: real ? "url(#r-blue)" : "#7ec8ff", stroke: real ? "#0c2d4d" : OUT, "stroke-width": real ? 1.6 : 3.5 }, g);
   el("path", { d: `M${TAP[0]} 454 V${TAP[1] + 14}`, stroke: real ? "#2b2f32" : OUT, "stroke-width": real ? 11 : 14, "stroke-linecap": "round" }, g);
   el("path", { d: `M${TAP[0]} 454 V${TAP[1] + 14}`, stroke: real ? "url(#r-chromeH)" : "#eef6fa", "stroke-width": real ? 8 : 7, "stroke-linecap": "round", opacity: .85 }, g);
   el("path", { id: (real ? "r" : "") + "hwStream", d: `M${TAP[0]} ${TAP[1] + 16} V585`, stroke: "#9fd8ff", "stroke-width": 5, "stroke-dasharray": "6 5", opacity: 0, "stroke-linecap": "round" }, g);

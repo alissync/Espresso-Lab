@@ -52,6 +52,7 @@ $("defs").innerHTML = `
 <linearGradient id="r-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fc3dc" stop-opacity=".7"/><stop offset="1" stop-color="#1f4a63" stop-opacity=".85"/></linearGradient>
 <linearGradient id="r-steam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient>
 <linearGradient id="r-depth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".2" stop-color="#000" stop-opacity="0"/><stop offset=".85" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
+<linearGradient id="r-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe4fb"/><stop offset=".4" stop-color="#4fa3e0"/><stop offset="1" stop-color="#1d5d96"/></linearGradient>
 <linearGradient id="r-bakelite" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4442"/><stop offset=".35" stop-color="#1d1a19"/><stop offset="1" stop-color="#070606"/></linearGradient>
 <linearGradient id="r-ceramic" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#bdb6ae"/><stop offset=".35" stop-color="#fffdfa"/><stop offset=".75" stop-color="#e7e1da"/><stop offset="1" stop-color="#a8a199"/></linearGradient>
 <linearGradient id="r-crema" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a066"/><stop offset=".14" stop-color="#8a4c24"/><stop offset=".45" stop-color="#4a230f"/><stop offset="1" stop-color="#220f06"/></linearGradient>
