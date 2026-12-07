@@ -272,8 +272,8 @@ function gauge(par, cx, cy, r, max, green, red, id, label, real) {
   el("circle", { cx, cy, r: real ? 4 : 6, fill: real ? "#2a2522" : OUT }, g);
 }
 const GA = [1182, 150], GB = [1284, 150];
-gauge(CU, GA[0], GA[1], 40, 2.5, [0.9, 1.4], [2.0, 2.5], "pneedle", "boiler bar", false);
-gauge(CU, GB[0], GB[1], 40, 15, [8.5, 9.5], [11, 15], "bneedle", "brew bar", false);
+gauge(CU, GA[0], GA[1], 40, 2.5, [0.9, 1.4], [2.0, 2.5], "pneedle", "bar", false);
+gauge(CU, GB[0], GB[1], 40, 15, [8.5, 9.5], [11, 15], "bneedle", "bar", false);
 
 // smart screen
 if (P.screen) { const g = el("g", {}, CU);

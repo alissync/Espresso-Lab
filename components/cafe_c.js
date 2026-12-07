@@ -104,8 +104,8 @@ innards(RL, "r", true);
 // drip tray
 el("rect", { x: 1030, y: 596, width: 210, height: 18, rx: 4, fill: "url(#r-chromeV)" }, RL);
 el("rect", { x: 1036, y: 598, width: 198, height: 14, fill: "url(#r-slots)", opacity: .7 }, RL);
-gauge(RL, GA[0], GA[1], 40, 2.5, [0.9, 1.4], [2.0, 2.5], "rNeedle", "BOILER bar", true);
-gauge(RL, GB[0], GB[1], 40, 15, [8.5, 9.5], [11, 15], "rBneedle", "BREW bar", true);
+gauge(RL, GA[0], GA[1], 40, 2.5, [0.9, 1.4], [2.0, 2.5], "rNeedle", "bar", true);
+gauge(RL, GB[0], GB[1], 40, 15, [8.5, 9.5], [11, 15], "rBneedle", "bar", true);
 if (P.screen) { el("rect", { x: SCR.x, y: SCR.y, width: SCR.w, height: SCR.h, rx: 6, fill: "#0e1114", stroke: "url(#r-chromeV)", "stroke-width": 3 }, RL);
   el("text", { id: "rScr1", x: SCR.x + SCR.w / 2, y: SCR.y + 28, "text-anchor": "middle", style: "font:600 15px system-ui,sans-serif;fill:#e9f4ff" }, RL);
   el("text", { id: "rScr2", x: SCR.x + SCR.w / 2, y: SCR.y + 50, "text-anchor": "middle", style: "font:500 12.5px system-ui,sans-serif;fill:#9fd8ff" }, RL); }
