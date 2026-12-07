@@ -91,8 +91,8 @@ if (HX) label("Heat exchanger", `${RMATN(P.mat)} HX tube Ø${Math.round(P.d)} mm
 if (DUAL) label("Brew boiler", `Brew boiler ${(+P.bb_v).toFixed(2)} L`, null, [BB.x + 35, BB.y + 30]);
 if (R_RET) label("Thermosiphon", "Thermosiphon pipe", null, [RETX, 130]);
 label("Steam valve", "Steam valve", null, [WAND_X, WAND_TOP - 12]);
-label("Boiler gauge", "Boiler gauge", null, [GA[0], GA[1] + 58]);
-label("Brew gauge", "Brew gauge", null, [GB[0], GB[1] + 58]);
+label("Boiler gauge", "Boiler gauge", null, [GA[0], GA[1] - 56]);
+label("Brew gauge", "Brew gauge", null, [GB[0], GB[1] - 56]);
 label("Group head", `${SINGLE ? "Brass" : "E61"} group ${(+P.gm).toFixed(1)} kg`, null, GP(955, 318));
 label("Portafilter", "Portafilter", null, GP(1080, 417));
 label("Drip tray", "Drip tray", null, [1180, 605]);
