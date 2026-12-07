@@ -152,12 +152,13 @@ function openMilk() {
       <div class="dropz" id="dz" style="width:190px;height:220px;margin:0;position:relative;border-radius:24px">
         <svg viewBox="0 0 190 220" width="190" height="220" style="position:absolute;inset:0">
           <defs><clipPath id="jIn"><path d="M48 92 L142 92 L132 196 Q131 202 124 202 L66 202 Q59 202 58 196 Z"/></clipPath></defs>
-          <g id="pourC" opacity="0"></g>
-          <path id="pourS" d="M118 70 Q112 90 100 130" stroke="#fffdf6" stroke-width="9" fill="none" stroke-linecap="round" opacity="0"/>
           <path d="M44 88 L146 88 L160 76 L150 100 L134 198 Q133 206 124 206 L66 206 Q57 206 56 198 Z" fill="#e7eef2" fill-opacity=".6" stroke="#4a2c2a" stroke-width="5" stroke-linejoin="round"/>
           <path d="M46 108 q-30 6 -26 40 q4 22 26 22" stroke="#4a2c2a" stroke-width="9" fill="none" stroke-linecap="round"/>
           <g clip-path="url(#jIn)"><rect id="jMilk" x="40" y="202" width="110" height="0" fill="#fffdf6"/></g>
           <text id="dzT" x="95" y="150" text-anchor="middle" style="font:700 14px Fredoka,system-ui;fill:#e0577f">drop here</text>
+          <path id="pourO" d="M0 0" stroke="#cdbba4" stroke-width="10" fill="none" stroke-linecap="round" opacity="0"/>
+          <path id="pourS" d="M0 0" stroke="#fffdf6" stroke-width="7" fill="none" stroke-linecap="round" opacity="0"/>
+          <g id="pourC" opacity="0"></g>
         </svg></div></div>`);
   $("mx").onclick = closeModal;
   card.querySelectorAll(".carton").forEach(c => {
@@ -168,17 +169,25 @@ function openMilk() {
         if (inZ(ev)) pourMilk(c.dataset.k); };
       mv(e); document.addEventListener("pointermove", mv); document.addEventListener("pointerup", up); }); });
 }
-// the carton tips over the jug and the milk pours in
+// the carton tips over the jug and the milk pours out of its spout
 function pourMilk(k) {
   const m = MK[k], o = orderOf(G.k), lvl = Math.min(1, .35 + o.milk_g / 300);
   card.querySelectorAll(".carton").forEach(c => c.style.pointerEvents = "none");
-  const pc = $("pourC"); pc.innerHTML = `<g transform="translate(118 34) rotate(-120) translate(-46 -65) scale(.6)">${cartonSVG(k, m).replace(/<\/?svg[^>]*>/g, "")}</g>`;
+  const SP = [104, 70];                 // where the spout ends up, just above the jug's mouth
+  const pc = $("pourC"); pc.innerHTML = `<g id="ctn">${cartonSVG(k, m).replace(/<\/?svg[^>]*>/g, "")}</g>`;
+  // the carton turns about its spout (the cap at the top, local point 46,6)
+  const tilt = (deg) => $("ctn").setAttribute("transform", `translate(${SP[0]} ${SP[1]}) rotate(${deg}) scale(.6) translate(-46 -6)`);
   pc.setAttribute("opacity", 1); $("dzT").textContent = ""; $("pourS").setAttribute("stroke", m.color); $("jMilk").setAttribute("fill", m.color);
+  $("pourS").setAttribute("stroke-width", 7);
   const t0 = performance.now();
-  const step = (now) => { const f = clamp((now - t0) / 1600, 0, 1);
-    $("pourS").setAttribute("opacity", f < .92 ? 1 : 0);
-    const h = 104 * lvl * f; $("jMilk").setAttribute("y", 202 - h); $("jMilk").setAttribute("height", h);
-    $("pourS").setAttribute("d", `M118 70 Q110 ${90 + 20 * f} 100 ${196 - h}`);
+  const step = (now) => { const f = clamp((now - t0) / 2000, 0, 1);
+    const tip = clamp(f / .22, 0, 1), back = clamp((f - .9) / .1, 0, 1);
+    tilt(-60 - 75 * tip + 30 * back);                    // tips over, pours, then rights itself a little
+    const pouring = f > .2 && f < .92, g = clamp((f - .2) / .72, 0, 1);
+    const h = 104 * lvl * g; $("jMilk").setAttribute("y", 202 - h); $("jMilk").setAttribute("height", h);
+    // the stream leaves the spout moving sideways, then falls in a curve into the jug
+    const sd = `M${SP[0] - 2} ${SP[1] + 2} Q${SP[0] - 10} ${SP[1] + 26} ${SP[0] - 12} ${200 - h}`;
+    for (const id of ["pourS", "pourO"]) { $(id).setAttribute("opacity", pouring ? 1 : 0); $(id).setAttribute("d", sd); }
     if (f < 1) requestAnimationFrame(step); else setTimeout(() => pickMilk(k), 350); };
   requestAnimationFrame(step);
 }
@@ -196,19 +205,28 @@ function pour() {
   openModal(`<h3>🎨 Pouring the ${DR[o.drink].name.toLowerCase()}</h3><p class="sub">Milk at ${G.milkT.toFixed(0)} °C · ${m.name}</p>
    <svg viewBox="0 0 400 320" style="max-width:440px;display:block;margin:0 auto">
     <defs><clipPath id="cupTop"><circle cx="200" cy="180" r="110"/></clipPath>
-      <radialGradient id="crem"><stop offset="0" stop-color="#d79a5e"/><stop offset=".7" stop-color="#9a5a32"/><stop offset="1" stop-color="#6b3a1f"/></radialGradient></defs>
+      <radialGradient id="crem" cx="50%" cy="48%" r="52%"><stop offset="0" stop-color="#c9884e"/><stop offset=".55" stop-color="#9b5a2e"/>
+        <stop offset=".86" stop-color="#6e3818"/><stop offset=".95" stop-color="#8a4c24"/><stop offset="1" stop-color="#3e1d0b"/></radialGradient>
+      <radialGradient id="foam" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#fffdf8"/><stop offset=".75" stop-color="${mc}"/><stop offset="1" stop-color="#efe0c8"/></radialGradient>
+      <filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.3"/></filter>
+      <filter id="softer" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter>
+      <filter id="crTex"><feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="3" seed="4"/>
+        <feColorMatrix values="0 0 0 0 .35  0 0 0 0 .17  0 0 0 0 .06  0 0 0 .9 -.25"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs>
     <circle cx="200" cy="180" r="128" fill="#fff" stroke="#4a2c2a" stroke-width="8"/>
     <path d="M318 160 q50 0 46 30 q-4 22 -40 18" stroke="#4a2c2a" stroke-width="16" fill="none" stroke-linecap="round"/>
     <g clip-path="url(#cupTop)"><circle cx="200" cy="180" r="110" fill="url(#crem)"/>
-      <circle id="base" cx="200" cy="190" r="0" fill="${mc}" opacity=".55"/>
-      <g id="swirl"></g>
-      <g id="hearts" opacity="0">
-        <path d="M200 262 C110 205 118 112 178 120 C192 122 200 138 200 150 C200 138 208 122 222 120 C282 112 290 205 200 262 Z" fill="${mc}"/>
-        <path d="M200 236 C138 196 146 136 184 142 C194 144 200 154 200 162 C200 154 206 144 216 142 C254 136 262 196 200 236 Z" fill="#c98a55" opacity=".55"/>
-        <path d="M200 222 C152 190 158 150 188 155 C196 157 200 164 200 170 C200 164 204 157 212 155 C242 150 248 190 200 222 Z" fill="${mc}"/>
-        <path d="M200 206 C168 184 172 164 192 168 C197 169 200 174 200 178 C200 174 203 169 208 168 C228 164 232 184 200 206 Z" fill="#c98a55" opacity=".45"/>
-        <path d="M200 196 C178 182 182 170 195 173 C198 174 200 177 200 180 C200 177 202 174 205 173 C218 170 222 182 200 196 Z" fill="${mc}"/></g>
-      <path id="line" d="M200 96 L200 96" stroke="${mc}" stroke-width="7" stroke-linecap="round"/></g>
+      <circle cx="200" cy="180" r="110" fill="#000" filter="url(#crTex)" opacity=".55"/>
+      <circle id="base" cx="200" cy="190" r="0" fill="#c99a6c" opacity=".5" filter="url(#softer)"/>
+      <g id="swirl" filter="url(#soft)"></g>
+      <g id="hearts" opacity="0" transform="rotate(-4 200 190)">
+        <path d="M200 266 C150 236 112 200 116 160 C120 126 160 112 186 132 C194 138 199 146 200 152 C201 146 206 138 214 132 C240 112 280 126 284 160 C288 200 250 236 200 266 Z" fill="#b57d50" opacity=".55" filter="url(#softer)"/>
+        <path d="M200 262 C152 233 118 199 122 162 C126 131 162 118 186 136 C194 142 199 149 200 155 C201 149 206 142 214 136 C238 118 274 131 278 162 C282 199 248 233 200 262 Z" fill="url(#foam)" filter="url(#soft)"/>
+        <path d="M200 240 C164 218 140 192 144 166 C147 145 170 137 188 150 C194 154 198 160 200 166 C202 160 206 154 212 150 C230 137 253 145 256 166 C260 192 236 218 200 240 Z" fill="#c08a5e" opacity=".7" filter="url(#soft)"/>
+        <path d="M200 233 C168 214 148 191 151 168 C154 150 173 144 189 155 C194 158 198 164 200 169 C202 164 206 158 211 155 C227 144 246 150 249 168 C252 191 232 214 200 233 Z" fill="url(#foam)" filter="url(#soft)"/>
+        <path d="M200 214 C176 199 162 184 165 170 C167 159 180 155 191 162 C195 165 198 169 200 173 C202 169 205 165 209 162 C220 155 233 159 235 170 C238 184 224 199 200 214 Z" fill="#c4906a" opacity=".6" filter="url(#soft)"/>
+        <path d="M200 207 C180 195 170 184 172 173 C174 165 184 162 192 167 C196 170 198 173 200 177 C202 173 204 170 208 167 C216 162 226 165 228 173 C230 184 220 195 200 207 Z" fill="url(#foam)" filter="url(#soft)"/>
+        <ellipse cx="172" cy="150" rx="20" ry="9" fill="#fff" opacity=".35" transform="rotate(-25 172 150)" filter="url(#softer)"/></g>
+      <path id="line" d="M200 120 L200 120" stroke="${mc}" stroke-width="3" stroke-linecap="round" opacity=".9" filter="url(#soft)"/></g>
     <g id="jugT"><path d="M150 -20 L250 -20 L262 -30 L256 -8 L246 40 L154 40 Z" fill="#dfe8ee" stroke="#4a2c2a" stroke-width="5" stroke-linejoin="round"/></g>
     <path id="stream" d="M200 30 L200 180" stroke="${mc}" stroke-width="10" stroke-linecap="round"/>
    </svg><p id="artTxt" style="text-align:center;font-weight:700;font-size:18px;margin:4px 0 0">${heart ? "Wiggle, wiggle… then pull through!" : "Pouring…"}</p>`);
@@ -230,7 +248,7 @@ function pour() {
       const g = (f - .72) / .28;
       card.querySelector("#hearts").setAttribute("opacity", Math.min(1, g * 1.6));
       sw.setAttribute("opacity", Math.max(0, 1 - g * 1.8));
-      if (g > .45) { const p = (g - .45) / .55; card.querySelector("#line").setAttribute("d", `M200 96 L200 ${96 + 168 * p}`); sx = 200; sy = 96 + 168 * p; }
+      if (g > .45) { const p = (g - .45) / .55; card.querySelector("#line").setAttribute("d", `M200 118 L200 ${118 + 150 * p}`); card.querySelector("#line").setAttribute("stroke-width", 4 - 2 * p); sx = 200; sy = 118 + 150 * p; }
     }
     card.querySelector("#stream").setAttribute("d", `M200 30 Q${(200 + sx) / 2} ${(30 + sy) / 2 - 10} ${sx} ${sy}`);
     card.querySelector("#jugT").setAttribute("transform", `translate(${sx - 200} ${f > .3 ? 24 : 0})`);
